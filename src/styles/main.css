@@ -118,7 +118,7 @@ button { touch-action: manipulation; cursor: pointer }
 .home-menu-card small { color: rgba(243,234,223,.78); font-size: 32px; font-weight: 700 }
 .home-menu-icon { font-size: 100px; color: #fff; margin-bottom: auto; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)) }
 .home-menu-value { position: absolute; top: 36px; right: 42px; max-width: 60%; color: #fff; line-height: 1; text-align: right; text-shadow: 0 3px 4px rgba(0,0,0,.35) }
-.home-menu-number { font-size: 124px; font-weight: 800; white-space: nowrap; letter-spacing: -3px; font-variant-numeric: tabular-nums }
+.home-menu-number { font-size: 120px; font-weight: 400; white-space: nowrap; letter-spacing: -3px; font-variant-numeric: tabular-nums }
 .home-menu-suffix { display: block; margin-top: 8px; font-size: 32px; font-weight: 700; color: rgba(243,234,223,.86) }
 .home-menu-suffix:empty { display: none }
 .settings-select {
@@ -969,7 +969,6 @@ button { touch-action: manipulation; cursor: pointer }
   .home-menu-card { min-height: 300px; padding: 30px; border-width: 3px }
   .home-menu-icon { font-size: 76px }
   .home-menu-value { top: 26px; right: 30px }
-  .home-menu-number { font-size: 92px; letter-spacing: -2px }
   .home-menu-suffix { font-size: 24px; margin-top: 6px }
   .settings-select { min-width: 280px; font-size: 22px }
   .home-menu-card strong { font-size: 48px }
