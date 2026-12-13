@@ -1,0 +1,15 @@
+# Local connection config (server URL / token)
+/hapanel.config.json
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local tool state and logs
+.developer-control-center/
+*.log
+.env
+.env.*
+.vscode/
+.DS_Store
+Thumbs.db
