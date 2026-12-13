@@ -13,7 +13,7 @@ export default [
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['*.config.js', 'scripts/**/*.js', 'test/**/*.js'],
+    files: ['*.config.js', 'scripts/**/*.js', 'scripts/**/*.mjs', 'test/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {

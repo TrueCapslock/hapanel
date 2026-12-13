@@ -1,6 +1,6 @@
 import { HAClient } from './api/ha-client.js'
 import { saveUrl } from './api/auth.js'
-import { defaultWallPanel, validateSettings } from './settings-data.js'
+import { defaultWallPanel, homeFirst, validateSettings } from './settings-data.js'
 import { fetchYrWeather } from './api/yr.js'
 import { validatePoints } from './api/schedules.js'
 import { t } from './i18n.js'
@@ -338,25 +338,40 @@ export const store = {
     }
   },
 
+  // Keeps the home place first, and `active` (a place) as the one shown on the weather page.
+  _arrangePlaces(active) {
+    state.weatherLocations = homeFirst(state.weatherLocations)
+    state.activeWeatherIndex = Math.max(0, state.weatherLocations.indexOf(active))
+  },
+
+  // isHome is used for Home Assistant's own position. It becomes the home place only when there is none
+  // yet: a home place chosen in Settings stays, and no second one is added.
   addWeatherLocation(lat, lon, name, silent, isHome) {
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) return
-    const existing = state.weatherLocations.findIndex((l) => Math.abs(l.lat - lat) < 0.01 && Math.abs(l.lon - lon) < 0.01)
-    if (existing !== -1) {
-      state.activeWeatherIndex = existing
-      const loc = state.weatherLocations[existing]
-      if (!loc.weather && !loc.loading) {
-        loc.loading = true
-        this._refreshLocation(existing)
+    const hasHome = state.weatherLocations.some((l) => l.isHome)
+    const existing = state.weatherLocations.find((l) => Math.abs(l.lat - lat) < 0.01 && Math.abs(l.lon - lon) < 0.01)
+    if (existing) {
+      if (isHome && !hasHome) {
+        existing.isHome = true
+        saveSettings()
+      }
+      const otherHome = isHome && hasHome && !existing.isHome
+      this._arrangePlaces(otherHome ? this.activeWeatherLocation : existing)
+      if (!existing.weather && !existing.loading) {
+        existing.loading = true
+        this._refreshLocation(state.weatherLocations.indexOf(existing))
       }
       if (!silent) notify()
       return
     }
+    if (isHome && hasHome) return
     const loc = { lat, lon, name, weather: null, error: null, loading: true, isHome: !!isHome }
+    const active = silent ? this.activeWeatherLocation : loc
     state.weatherLocations.push(loc)
-    if (!silent) state.activeWeatherIndex = state.weatherLocations.length - 1
+    this._arrangePlaces(active ?? loc)
     saveSettings()
     if (!silent) notify()
-    this._refreshLocation(state.weatherLocations.length - 1)
+    this._refreshLocation(state.weatherLocations.indexOf(loc))
   },
 
   removeWeatherLocation(index) {
@@ -374,16 +389,39 @@ export const store = {
   // Puts back a place removed with removeWeatherLocation, at its old position and with its forecast.
   restoreWeatherLocation(loc, index) {
     if (!loc || state.weatherLocations.some((l) => Math.abs(l.lat - loc.lat) < 0.01 && Math.abs(l.lon - loc.lon) < 0.01)) return
+    const active = this.activeWeatherLocation
     state.weatherLocations.splice(Math.min(Math.max(0, index), state.weatherLocations.length), 0, loc)
+    this._arrangePlaces(active ?? loc)
     saveSettings()
     notify()
   },
 
+  // Swaps a place with its neighbour.
+  moveWeatherLocation(index, direction) {
+    this.moveWeatherLocationTo(index, index + direction)
+  },
+
+  // Moves a place to another position; the home place stays first. The place shown on the weather page stays shown.
+  moveWeatherLocationTo(from, to) {
+    const locs = state.weatherLocations
+    const loc = locs[from]
+    if (!loc || !locs[to] || from === to || loc.isHome || locs[to].isHome) return
+    const active = this.activeWeatherLocation
+    locs.splice(from, 1)
+    locs.splice(to, 0, loc)
+    this._arrangePlaces(active)
+    saveSettings()
+    notify()
+  },
+
+  // Makes a place the only home place and moves it to the top.
   setHomeLocation(index) {
     const loc = state.weatherLocations[index]
     if (!loc || loc.isHome) return
+    const active = this.activeWeatherLocation
     for (const l of state.weatherLocations) l.isHome = false
     loc.isHome = true
+    this._arrangePlaces(active)
     saveSettings()
     notify()
   },

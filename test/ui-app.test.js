@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { installDom, settle, mount, click, setValue, $, $$ } from './support/dom-env.js'
+import { installDom, settle, mount, click, setValue, layout, $, $$ } from './support/dom-env.js'
 import { installFakeWebSocket } from './support/fake-websocket.js'
 
 installDom()
@@ -177,6 +177,7 @@ test('with a configured server the app connects and shows the header, tabs and h
   assert.equal($(app, '.header-title').textContent, tr('app.home'))
   assert.deepEqual($$(app, '.seg-btn').map((button) => button.textContent.trim()), [tr('app.weather'), tr('app.lighting'), tr('app.hvac')])
   assert.ok($(app, '.home-page'))
+  assert.equal($(app, '.header-back'), null, 'the home page has no back arrow')
 
   click($$(app, '.seg-btn')[2])
   await settle()
@@ -184,13 +185,12 @@ test('with a configured server the app connects and shows the header, tabs and h
   assert.equal($(app, '.header-title').textContent, tr('app.hvac'))
   assert.ok($(app, '.seg-btn.active').textContent.includes(tr('app.hvac')))
 
+  assert.equal($(app, '.header-back').getAttribute('aria-label'), tr('app.back_home'))
   click($(app, '.header-back'))
   await settle()
   assert.equal(store.currentView, 'home', 'back goes home from a section')
-  click($(app, '.header-back'))
-  await settle()
-  assert.equal(store.connected, false, 'back on the home page disconnects')
-  assert.ok($(app, '.connection-overlay'))
+  assert.equal($(app, '.header-back'), null, 'and the arrow is gone again')
+  assert.equal(store.connected, true, 'going home does not disconnect')
 })
 
 test('the connection dot is green or red and its tooltip shows the last update', async (t) => {
@@ -204,7 +204,7 @@ test('the connection dot is green or red and its tooltip shows the last update',
   assert.equal(dot.getAttribute('aria-label'), tr('app.online'))
   assert.equal($(dot, '.connection-label').textContent, tr('app.status_online'), 'the pill says Connected')
   assert.equal(tooltip.hidden, true)
-  assert.deepEqual([...$(app, '.header-left').children].map((child) => child.className), ['header-back', 'header-title'])
+  assert.deepEqual([...$(app, '.header-left').children].map((child) => child.className), ['header-title'], 'no back arrow on the home page')
   assert.deepEqual([...$(app, '.header-right').children].map((child) => child.className), ['header-date', 'connection-status'],
     'the date comes before the connection pill')
   assert.equal($(app, '.app-header').children[1].className, 'header-time', 'the clock is in the middle')
@@ -370,18 +370,36 @@ test('weather places are listed, removed with undo, and added with the location 
   await settle()
   assert.deepEqual(names(), ['Oslo <hjem>', 'Bergen', 'Tromsø'], 'undo puts the place back where it was')
 
+  const move = (index, direction) => $(page, `[data-place-move="${direction}"][data-index="${index}"]`)
+  const saved = () => JSON.parse(localStorage.getItem('hapanel_settings')).weatherLocations
+  assert.equal(move(0, -1), null, 'the home place has no arrows')
+  assert.equal(move(0, 1), null)
+  assert.equal(move(1, -1).disabled, true, 'nothing can go above the home place')
+  assert.equal(move(2, 1).disabled, true)
+  assert.equal(move(2, -1).getAttribute('aria-label'), tr('settings.move_up', { name: 'Tromsø' }))
+  store.activeWeatherIndex = 2
+  click(move(2, -1))
+  assert.deepEqual(names(), ['Oslo <hjem>', 'Tromsø', 'Bergen'])
+  assert.equal(store.activeWeatherLocation.name, 'Tromsø', 'the place shown on the weather page stays shown')
+  assert.equal(document.activeElement, move(1, 1), 'below the home place the focus moves to the other arrow')
+  store.moveWeatherLocation(1, -1)
+  assert.deepEqual(names(), ['Oslo <hjem>', 'Tromsø', 'Bergen'], 'the store does not move a place above the home place either')
+  assert.deepEqual(saved().map(({ name }) => name), ['Oslo <hjem>', 'Tromsø', 'Bergen'], 'the order is saved')
+
   const homeButton = $(page, '[data-home-index="2"]')
-  assert.equal(homeButton.getAttribute('aria-label'), tr('settings.make_home', { name: 'Tromsø' }))
+  assert.equal(homeButton.getAttribute('aria-label'), tr('settings.make_home', { name: 'Bergen' }))
   assert.equal($$(page, '[data-home-index]').length, 2, 'the home place has no home button')
   click(homeButton)
   await settle()
-  assert.deepEqual(store.weatherLocations.map((loc) => loc.isHome), [false, false, true])
-  assert.equal(store.toast, tr('settings.home_set', { name: 'Tromsø' }))
+  assert.deepEqual(names(), ['Bergen', 'Oslo <hjem>', 'Tromsø'], 'the new home place moves to the top')
+  assert.deepEqual(store.weatherLocations.map((loc) => loc.isHome), [true, false, false], 'there is only one home place')
+  assert.equal(store.activeWeatherLocation.name, 'Tromsø')
+  assert.equal(store.toast, tr('settings.home_set', { name: 'Bergen' }))
   assert.equal($$(page, '.loc-home-badge').length, 1)
-  assert.equal($(page, '.loc-home .loc-list-name').firstChild.textContent.trim(), 'Tromsø', 'the badge moves')
-  assert.ok($(page, '[data-home-index="0"]'), 'the old home place can now be deleted or made home again')
-  assert.ok($(page, '.loc-delete-btn[data-index="0"]'))
-  assert.equal(JSON.parse(localStorage.getItem('hapanel_settings')).weatherLocations[2].isHome, true, 'the choice is saved')
+  assert.equal($(page, '.loc-home .loc-list-name').firstChild.textContent.trim(), 'Bergen', 'the badge moves')
+  assert.ok($(page, '[data-home-index="1"]'), 'the old home place can now be deleted or made home again')
+  assert.ok($(page, '.loc-delete-btn[data-index="1"]'))
+  assert.deepEqual(saved().map(({ name, isHome }) => `${name}${isHome ? '*' : ''}`), ['Bergen*', 'Oslo <hjem>', 'Tromsø'], 'the choice is saved')
 
   click($(page, '#add-place-btn'))
   assert.ok(document.querySelector('#app-root .location-picker'), 'the same picker as on the weather page opens')
@@ -443,6 +461,80 @@ test('rooms can be moved up and down, keeping their devices and the focus', asyn
   await settle()
   assert.deepEqual(shown(), ['Bod', 'Bad', 'Stue'])
   assert.deepEqual(JSON.parse(localStorage.getItem('hapanel_settings')).rooms.map(({ name }) => name), ['Bod', 'Bad', 'Stue'], 'the order is saved')
+})
+
+// Gives the rows of a settings list 100 px tall boxes, one under the other, and drags the handle of one of them.
+function rowsOf(page, rowSelector) {
+  const rows = $$(page, rowSelector)
+  rows.forEach((row, index) => layout(row, { top: index * 100, height: 100 }))
+  layout($(page, '.loc-list'), { top: 0, height: rows.length * 100 })
+  return rows
+}
+
+function drag(handle, from, to, { release = 'pointerup' } = {}) {
+  const pointer = (type, clientY) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientY }))
+  pointer('pointerdown', from)
+  pointer('pointermove', (from + to) / 2)
+  pointer('pointermove', to)
+  pointer(release, to)
+}
+
+test('rooms can be dragged to a new place by their handle', async (t) => {
+  keepPlacesAndRooms(t)
+  store.applySettings({ rooms: [{ name: 'Stue', entityIds: { 'light.stue': {} } }, { name: 'Bad', entityIds: {} }, { name: 'Bod', entityIds: {} }, { name: 'Kontor', entityIds: {} }] })
+  const page = settingsPage(t, 'rooms')
+  const order = () => store.rooms.map(({ name }) => name)
+  let rows = rowsOf(page, '.room-item')
+  const handle = $(rows[0], '.drag-handle')
+  assert.equal(handle.getAttribute('aria-hidden'), 'true', 'the arrows remain the way for keyboards and screen readers')
+
+  const pointer = (type, clientY) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientY }))
+  pointer('pointerdown', 50)
+  pointer('pointermove', 260)
+  assert.ok($(page, '.loc-list').classList.contains('sorting'))
+  assert.ok(rows[0].classList.contains('dragging'))
+  assert.equal(rows[0].style.transform, 'translateY(210px)', 'the row follows the finger')
+  assert.deepEqual(rows.slice(1).map((row) => row.style.transform), ['translateY(-100px)', 'translateY(-100px)', ''], 'the rows it passes slide up')
+  pointer('pointerup', 260)
+  assert.deepEqual(order(), ['Bad', 'Bod', 'Stue', 'Kontor'])
+  assert.deepEqual($$(page, '.room-item .loc-list-name').map(text), ['Bad', 'Bod', 'Stue', 'Kontor'])
+  assert.deepEqual(store.rooms[2].entityIds, { 'light.stue': {} }, 'the devices move with the room')
+  assert.deepEqual(JSON.parse(localStorage.getItem('hapanel_settings')).rooms.map(({ name }) => name), order(), 'the order is saved')
+
+  rows = rowsOf(page, '.room-item')
+  drag($(rows[3], '.drag-handle'), 350, -500)
+  assert.deepEqual(order(), ['Kontor', 'Bad', 'Bod', 'Stue'], 'dragging past the top puts the room first')
+
+  rows = rowsOf(page, '.room-item')
+  drag($(rows[0], '.drag-handle'), 50, 260, { release: 'pointercancel' })
+  assert.deepEqual(order(), ['Kontor', 'Bad', 'Bod', 'Stue'], 'a cancelled drag changes nothing')
+  assert.equal(rows[0].style.transform, '', 'and puts the rows back')
+  assert.ok(!$(page, '.loc-list').classList.contains('sorting'))
+
+  drag($(rows[1], '.drag-handle'), 150, 160)
+  assert.deepEqual(order(), ['Kontor', 'Bad', 'Bod', 'Stue'], 'a small move keeps the room where it was')
+})
+
+test('places can be dragged, but never above the home place', async (t) => {
+  keepPlacesAndRooms(t)
+  store.applySettings({ weatherLocations: [{ name: 'Oslo', lat: 59.91, lon: 10.75, isHome: true }, { name: 'Bergen', lat: 60.39, lon: 5.32 }, { name: 'Tromsø', lat: 69.65, lon: 18.96 }] })
+  const page = settingsPage(t, 'weather')
+  const names = () => store.weatherLocations.map(({ name }) => name)
+  let rows = rowsOf(page, '.loc-list-item')
+  assert.equal($(rows[0], '.drag-handle'), null, 'the home place cannot be dragged')
+  assert.ok($(rows[0], '.drag-handle-space'), 'but keeps the space, so the names line up')
+
+  store.activeWeatherIndex = 1
+  drag($(rows[2], '.drag-handle'), 250, -400)
+  assert.deepEqual(names(), ['Oslo', 'Tromsø', 'Bergen'], 'the place stops just below the home place')
+  assert.equal(store.activeWeatherLocation.name, 'Bergen', 'the place shown on the weather page stays shown')
+
+  rows = rowsOf(page, '.loc-list-item')
+  drag($(rows[1], '.drag-handle'), 150, 900)
+  assert.deepEqual(names(), ['Oslo', 'Bergen', 'Tromsø'])
+  assert.deepEqual(JSON.parse(localStorage.getItem('hapanel_settings')).weatherLocations.map(({ name }) => name), names(), 'the order is saved')
+  store.moveWeatherLocationTo(2, 0)
+  assert.deepEqual(names(), ['Oslo', 'Bergen', 'Tromsø'], 'the store keeps the home place first as well')
 })
 
 test('the connection section shows the server and status and can disconnect', async (t) => {

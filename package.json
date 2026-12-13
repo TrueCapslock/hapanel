@@ -9,6 +9,7 @@
     "test": "node --test \"test/*.test.js\"",
     "build": "vite build",
     "preview": "vite preview",
+    "release": "node scripts/release.mjs",
     "deploy:homeassistant": "npm run build && pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-homeassistant.ps1"
   },
   "devDependencies": {

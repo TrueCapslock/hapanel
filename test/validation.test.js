@@ -102,3 +102,12 @@ test('settings validation rejects malformed values field by field', () => {
   assert.deepEqual(validateSettings({ rooms: [{ name: 'Stue' }, { name: 'Bad', entityIds: { 'light.bad': { y: 0 } } }] }).rooms,
     [{ name: 'Stue', entityIds: {} }, { name: 'Bad', entityIds: { 'light.bad': { y: 0 } } }])
 })
+
+test('weather places keep one home place, and it comes first', () => {
+  const places = (list) => validateSettings({ weatherLocations: list }).weatherLocations.map(({ name, isHome }) => `${name}${isHome ? '*' : ''}`)
+  const place = (name, isHome) => ({ name, lat: 60, lon: 10, isHome })
+  assert.deepEqual(places([place('Bergen'), place('Oslo', true), place('Tromsø', true)]), ['Oslo*', 'Bergen', 'Tromsø'],
+    'the first home place wins and moves to the top')
+  assert.deepEqual(places([place('Bergen'), place('Oslo')]), ['Bergen', 'Oslo'], 'without a home place the order is kept')
+  assert.deepEqual(places([]), [])
+})

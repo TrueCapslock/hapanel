@@ -834,6 +834,18 @@ button { touch-action: manipulation; cursor: pointer }
 .loc-delete-btn:hover { background: rgba(201,84,77,.2) !important }
 .loc-list .settings-row { min-height: 120px; padding-right: 20px }
 .room-order, .settings-row-actions { display: flex; gap: 6px }
+.loc-list .settings-row { justify-content: flex-start; padding-left: 10px }
+.loc-list .settings-row-text { flex: 1 }
+.drag-handle, .drag-handle-space { flex-shrink: 0; width: 60px; height: 80px }
+.drag-handle { display: grid; place-items: center; border-radius: 10px; color: var(--muted); cursor: grab; touch-action: none }
+.drag-handle .material-symbols-rounded { font-size: 40px }
+.drag-handle:hover { background: rgba(255,255,255,.06); color: var(--cream) }
+.loc-list.sorting .settings-row { transition: transform .15s ease; user-select: none }
+.loc-list.sorting .settings-row.dragging {
+  position: relative; z-index: 2; transition: none; cursor: grabbing;
+  background: var(--panel2); border-radius: 15px; box-shadow: 0 12px 28px rgba(0,0,0,.5);
+}
+.loc-list.sorting .dragging .drag-handle { color: var(--cream); cursor: grabbing }
 
 .settings-status { justify-content: flex-start; gap: 25px; min-height: 140px }
 .settings-status-dot { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #4fbf86; box-shadow: 0 0 12px rgba(79,191,134,.35) }
@@ -885,6 +897,9 @@ button { touch-action: manipulation; cursor: pointer }
   .settings-action-btn { min-height: 56px; padding: 0 18px; font-size: 18px }
   .settings-action-btn .material-symbols-rounded { font-size: 26px }
   .settings-icon-btn { width: 52px; height: 52px }
+  .loc-list .settings-row { flex-wrap: nowrap; padding-left: 6px }
+  .drag-handle, .drag-handle-space { width: 40px; height: 56px }
+  .drag-handle .material-symbols-rounded { font-size: 30px }
   .settings-icon-btn .material-symbols-rounded { font-size: 28px }
   .settings-switch { width: 80px; height: 52px }
   .settings-switch span { width: 72px; height: 40px; padding: 4px }

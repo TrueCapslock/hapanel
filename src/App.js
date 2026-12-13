@@ -149,19 +149,14 @@ export function App() {
     header.className = 'app-header'
     header.innerHTML = `
       <div class="header-left">
-        <button class="header-back" type="button" aria-label="${t('app.disconnect')}"><span class="material-symbols-rounded">arrow_back</span></button>
+        ${store.currentView === 'home' ? '' : `<button class="header-back" type="button" aria-label="${t('app.back_home')}"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span></button>`}
         <div class="header-title"></div>
       </div>
       <div class="header-time"></div>
       <div class="header-right"><div class="header-date"></div></div>
     `
-    header.querySelector('.header-back').addEventListener('click', () => {
-      if (store.currentView === 'home') {
-        disconnect()
-      } else {
-        store.navigate('home')
-      }
-    })
+    // The home page has no back arrow; disconnecting is done under Settings › Connection.
+    header.querySelector('.header-back')?.addEventListener('click', () => store.navigate('home'))
     const tabs = getTabs()
     const updateHeader = () => {
       const now = new Date()

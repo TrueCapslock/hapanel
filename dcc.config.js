@@ -33,5 +33,14 @@ export default {
       confirm: true,
       group: 'Deploy',
     },
+    {
+      id: 'create-release',
+      label: 'Create release',
+      description: 'Raises the version, commits, tags and pushes; GitHub Actions publishes the release',
+      command: 'node scripts/release.mjs "{input}"',
+      input: { message: 'Version: patch, minor, major or x.y.z', placeholder: 'patch', default: 'patch' },
+      confirm: true,
+      group: 'Release',
+    },
   ],
 };

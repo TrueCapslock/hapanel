@@ -159,12 +159,21 @@ test('weather places can be added, chosen, made home and removed', async () => {
 
   store.removeWeatherLocation(0)
   assert.equal(store.weatherLocations.length, 2, 'the home place cannot be removed')
+  const places = () => store.weatherLocations.map(({ name, isHome }) => `${name}${isHome ? '*' : ''}`)
   store.setHomeLocation(1)
-  assert.deepEqual(store.weatherLocations.map(({ isHome }) => isHome), [false, true])
-  store.setHomeLocation(1)
+  assert.deepEqual(places(), ['Bergen*', 'Oslo'], 'the new home place is the only one, and it moves to the top')
+  assert.equal(store.activeWeatherLocation.name, 'Oslo', 'the place shown stays shown')
+  store.setHomeLocation(0)
   store.setHomeLocation(7)
-  store.activeWeatherIndex = 1
-  store.removeWeatherLocation(0)
+  store.moveWeatherLocation(1, -1)
+  assert.deepEqual(places(), ['Bergen*', 'Oslo'], 'nothing moves above the home place')
+  store.addWeatherLocation(63.43, 10.39, 'Home Assistant', true, true)
+  assert.deepEqual(places(), ['Bergen*', 'Oslo'], 'Home Assistant\'s position does not add a second home place')
+  assert.equal(store.activeWeatherLocation.name, 'Oslo')
+  store.addWeatherLocation(59.91, 10.75, 'Home Assistant', true, true)
+  assert.deepEqual(places(), ['Bergen*', 'Oslo'], 'nor does it take over the chosen home place when it is already a place')
+  store.activeWeatherIndex = 0
+  store.removeWeatherLocation(1)
   assert.deepEqual(store.weatherLocations.map(({ name }) => name), ['Bergen'])
   assert.equal(store.activeWeatherIndex, 0)
   store.removeWeatherLocation(0)
@@ -253,6 +262,7 @@ test('connecting loads configuration, areas and the home forecast, and disconnec
     'frontend/get_user_data': { value: { language: 'english' } },
   })
   t.after(() => { store.disconnect(); ws.restore() })
+  store.applySettings({ weatherLocations: [{ name: 'Bergen', lat: 60.39, lon: 5.32 }] })
 
   await store.connect('https://ha.example:8123/', 'token')
   assert.equal(store.connected, true)
@@ -264,8 +274,8 @@ test('connecting loads configuration, areas and the home forecast, and disconnec
   assert.equal(store.getEntitiesByDomain('climate')[0].attributes.temperature, 72, 'demo thermostat follows °F')
   assert.equal(localStorage.getItem('hapanel:connectionUrl'), 'https://ha.example:8123/')
   assert.deepEqual(store.entities.map(({ entity_id }) => entity_id), ['light.stue'])
-  const home = store.weatherLocations.find((place) => place.lat === 63.43)
-  assert.equal(home.isHome, true)
+  assert.deepEqual(store.weatherLocations.map(({ lat, isHome }) => [lat, isHome]), [[63.43, true], [60.39, false]],
+    'without a home place, Home Assistant\'s position becomes the home place at the top')
 
   await flush()
   assert.deepEqual(store.entityAreaMap, { 'light.stue': 'Stue', 'light.bad': 'Bad', 'light.ute': 'garden' })

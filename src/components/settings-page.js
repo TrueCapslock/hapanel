@@ -3,6 +3,7 @@ import { escapeHtml } from '../html.js'
 import { store, onChange } from '../store.js'
 import { t, locale } from '../i18n.js'
 import { LocationPicker } from './overview.js'
+import { sortable } from './sortable.js'
 
 // The open section is remembered while the panel runs, so returning to Settings shows the same section.
 let _section = 'general'
@@ -111,6 +112,7 @@ function weatherSection() {
       <div class="settings-card loc-list">
         ${locs.map((loc, i) => `
           <div class="settings-row loc-list-item${loc.isHome ? ' loc-home' : ''}">
+            ${loc.isHome ? '<span class="drag-handle-space" aria-hidden="true"></span>' : '<span class="drag-handle" aria-hidden="true"><span class="material-symbols-rounded">drag_indicator</span></span>'}
             <div class="settings-row-text">
               <span class="settings-row-title loc-list-name">${escapeHtml(loc.name)}${loc.isHome ? ` <span class="loc-home-badge">${t('settings.home_badge')}</span>` : ''}</span>
               <span class="settings-row-hint loc-list-coords">${coordinates(loc.lat, loc.lon)}</span>
@@ -119,6 +121,8 @@ function weatherSection() {
               <div class="settings-row-actions">
                 <button class="settings-icon-btn loc-home-btn" type="button" data-home-index="${i}" aria-label="${escapeHtml(t('settings.make_home', { name: loc.name }))}" title="${escapeHtml(t('settings.make_home', { name: loc.name }))}"><span class="material-symbols-rounded" aria-hidden="true">home</span></button>
                 <button class="settings-icon-btn loc-delete-btn" type="button" data-index="${i}" aria-label="${t('weather.delete_location')} ${escapeHtml(loc.name)}"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
+                <button class="settings-icon-btn" type="button" data-place-move="-1" data-index="${i}"${i === 0 || locs[i - 1].isHome ? ' disabled' : ''} aria-label="${escapeHtml(t('settings.move_up', { name: loc.name }))}"><span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span></button>
+                <button class="settings-icon-btn" type="button" data-place-move="1" data-index="${i}"${i === locs.length - 1 ? ' disabled' : ''} aria-label="${escapeHtml(t('settings.move_down', { name: loc.name }))}"><span class="material-symbols-rounded" aria-hidden="true">arrow_downward</span></button>
               </div>
             `}
           </div>
@@ -144,6 +148,7 @@ function roomsSection() {
       <div class="settings-card loc-list">
         ${rooms.map((room, i) => `
           <div class="settings-row loc-list-item room-item">
+            <span class="drag-handle" aria-hidden="true"><span class="material-symbols-rounded">drag_indicator</span></span>
             <div class="settings-row-text">
               <span class="settings-row-title loc-list-name">${escapeHtml(room.name)}</span>
               <span class="settings-row-hint loc-list-coords">${deviceCount(Object.keys(room.entityIds).length)}</span>
@@ -336,6 +341,31 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
     el.querySelector('#add-place-btn').addEventListener('click', () => {
       document.getElementById('app-root')?.appendChild(LocationPicker())
     })
+    el.querySelectorAll('[data-place-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const index = parseInt(btn.dataset.index)
+        const direction = parseInt(btn.dataset.placeMove)
+        store.moveWeatherLocation(index, direction)
+        render()
+        // Keep the focus on the moved place, or on its other arrow when it reached the end of the list.
+        const target = index + direction
+        const same = el.querySelector(`[data-place-move="${direction}"][data-index="${target}"]`)
+        const other = el.querySelector(`[data-place-move="${-direction}"][data-index="${target}"]`)
+        ;(same && !same.disabled ? same : other)?.focus()
+      })
+    })
+    const places = el.querySelector('.loc-list')
+    if (places) {
+      sortable(places, {
+        rowSelector: '.loc-list-item',
+        // The home place stays first.
+        minIndex: () => (store.weatherLocations[0]?.isHome ? 1 : 0),
+        onMove: (from, to) => {
+          store.moveWeatherLocationTo(from, to)
+          render()
+        },
+      })
+    }
     el.querySelectorAll('[data-home-index]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const index = parseInt(btn.dataset.homeIndex)
@@ -375,6 +405,19 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
         ;(same && !same.disabled ? same : other)?.focus()
       })
     })
+
+    const list = el.querySelector('.loc-list')
+    if (list) {
+      sortable(list, {
+        rowSelector: '.room-item',
+        onMove: (from, to) => {
+          const rooms = [...store.rooms]
+          rooms.splice(to, 0, ...rooms.splice(from, 1))
+          store.setRooms(rooms)
+          render()
+        },
+      })
+    }
 
     el.querySelectorAll('[data-room-index]').forEach((btn) => {
       btn.addEventListener('click', () => {

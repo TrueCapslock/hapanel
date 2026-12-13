@@ -68,6 +68,10 @@ Panelet kan oppdatere seg selv til siste GitHub-release med knappen **Se etter o
 
 ### Lage en release
 
+Enklest er **Release › Create release** i DCC, eller `npm run release -- patch` (også `minor`, `major` eller et nummer som `1.2.0`). Skriptet `scripts/release.mjs` stopper før det endrer noe hvis det finnes ucommittede endringer, grenen ikke er `main` eller ikke er lik `origin/main`, taggen finnes fra før, eller lint eller testene feiler. Ellers øker det versjonen, committer «Release x.y.z», lager taggen og pusher begge samtidig.
+
+Slik gjør du det for hånd:
+
 1. Øk `version` i `package.json`, for eksempel til `1.0.2`, og commit.
 2. Lag og push en tag med samme nummer:
 

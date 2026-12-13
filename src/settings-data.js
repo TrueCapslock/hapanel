@@ -6,7 +6,15 @@ function inRange(value, minimum, maximum) {
   return Number.isFinite(value) && value >= minimum && value <= maximum
 }
 
-export const defaultWallPanel = { nightDimming: false, nightStart: '22:00', nightEnd: '07:00', homeAfter: 0 }
+// There is at most one home place, and it is always first. The first place marked as home wins.
+// The same place objects are kept, so their forecasts stay with them.
+export function homeFirst(places) {
+  const home = places.find((place) => place.isHome)
+  for (const place of places) if (place !== home) place.isHome = false
+  return home ? [home, ...places.filter((place) => place !== home)] : places
+}
+
+export const defaultWallPanel ={ nightDimming: false, nightStart: '22:00', nightEnd: '07:00', homeAfter: 0 }
 
 export function validateSettings(data) {
   if (!isRecord(data)) throw new Error('Invalid settings')
@@ -33,13 +41,13 @@ export function validateSettings(data) {
   }
   if ('weatherLocations' in data) {
     if (!Array.isArray(data.weatherLocations)) throw new Error('Invalid weather locations')
-    settings.weatherLocations = data.weatherLocations.map((place) => {
+    settings.weatherLocations = homeFirst(data.weatherLocations.map((place) => {
       if (!isRecord(place) || typeof place.name !== 'string' ||
         !inRange(place.lat, -90, 90) || !inRange(place.lon, -180, 180)) {
         throw new Error('Invalid weather location')
       }
       return { name: place.name, lat: place.lat, lon: place.lon, isHome: place.isHome === true }
-    })
+    }))
   }
   if ('rooms' in data) {
     if (!Array.isArray(data.rooms)) throw new Error('Invalid rooms')
