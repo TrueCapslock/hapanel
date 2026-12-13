@@ -23,17 +23,20 @@ button { touch-action: manipulation; cursor: pointer }
 #app-root { display: flex; width: 125%; height: 125%; transform: scale(.8); transform-origin: top left; background: radial-gradient(circle at 65% 40%, #4d525b 0, #252930 48%, #1c2026 100%) }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100% }
 
+/* Back and title on the left, the clock in the middle of the screen, date and connection on the right. */
 .app-header {
-  height: 108px; display: grid; grid-template-columns: 140px 1fr 1fr 1.4fr; position: relative;
+  height: 108px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 32px; position: relative;
   align-items: center; padding: 0 58px; background: var(--top);
   border-bottom: 1px solid rgba(255,255,255,.12); box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 5;
 }
-.header-back { background: transparent; border: 0; color: var(--cream); text-align: left; display: flex; align-items: center }
+.header-left { display: flex; align-items: center; gap: 40px; min-width: 0 }
+.header-right { display: flex; align-items: center; justify-content: flex-end; gap: 32px; min-width: 0 }
+.header-back { flex-shrink: 0; background: transparent; border: 0; padding: 0; color: var(--cream); text-align: left; display: flex; align-items: center }
 .material-symbols-rounded { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0; user-select: none; line-height: 1 }
 .header-back .material-symbols-rounded { font-size: 56px }
-.header-title, .header-time, .header-date { font-size: 44px; font-weight: 700; letter-spacing: .5px }
-.header-time { text-align: center }
-.header-date { text-align: right }
+.header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 44px; font-weight: 600; letter-spacing: .5px }
+.header-time { font-size: 64px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; text-align: center }
+.header-date { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 36px; font-weight: 400; color: rgba(245,236,225,.85) }
 
 .tabbar {
   height: 192px; display: flex; align-items: flex-start; justify-content: center;
@@ -136,14 +139,15 @@ button { touch-action: manipulation; cursor: pointer }
 .weather-tab.active { background: linear-gradient(#60b9db, #4d9ac7); color: #fff }
 .forecast-list { flex: 1; overflow-y: auto }
 .forecast-row {
-  height: 197px; display: grid; grid-template-columns: 100px 1fr 180px 100px;
+  height: 197px; display: grid; grid-template-columns: 124px 1fr 180px 100px; column-gap: 32px;
   align-items: center; padding: 0 52px; border-bottom: 3px solid #171b21;
   background: #252b32; color: var(--cream);
 }
 .forecast-row:nth-child(even) { background: #20262d }
 .forecast-date {
-  justify-self: start; padding: 8px 22px; border-radius: 30px;
-  background: #1b2128; color: var(--muted); font-size: 20px; white-space: nowrap;
+  justify-self: start; padding: 10px 18px; border: 1px solid rgba(255,255,255,.06); border-radius: 10px;
+  background: #383d46; color: var(--cream); font-size: 26px; font-weight: 700; letter-spacing: .5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .forecast-day { font-size: 52px; font-weight: 400; text-transform: capitalize }
 .forecast-temp { font-size: 92px; font-weight: 500; text-align: right }
@@ -696,17 +700,13 @@ button { touch-action: manipulation; cursor: pointer }
 .form-group label { display: block; color: var(--muted); font-size: 20px; margin-bottom: 8px; font-weight: 700 }
 .form-group input { width: 100%; padding: 16px 18px; border-radius: 8px; border: 3px solid #252b35; background: #20242a; color: var(--cream); font-size: 20px; outline: none }
 .form-group input:focus { border-color: var(--blue) }
+.form-group input[aria-invalid=true] { border-color: #c9544d }
+.field-error { margin: 10px 0 0; color: #ffd2d2; font-size: 18px; line-height: 1.4 }
+.connection-dialog .field-hint { margin: 6px 0 0; font-size: 17px }
+.field-error[hidden], .field-hint[hidden] { display: none }
 .error-msg { display: none; color: #ffd2d2; background: rgba(201,84,77,.25); border: 2px solid #c9544d; border-radius: 6px; padding: 14px; margin-bottom: 14px; font-size: 18px }
 .btn-primary { width: 100%; height: 72px; border: 3px solid #252b35; border-radius: 8px; background: linear-gradient(#60b9db, #4d9ac7); color: #fff; font-size: 30px; font-weight: 700 }
 #ha-login { margin-bottom: 18px }
-.settings-action-btn {
-  padding: 16px 36px; border: 3px solid #252b35; border-radius: 8px;
-  background: linear-gradient(#666a72, #4d5159); color: var(--cream);
-  font-size: 26px; font-weight: 700; cursor: pointer;
-}
-.settings-action-btn:hover { background: linear-gradient(#43bbe1, #248cc1); color: #fff }
-.settings-action-btn:disabled { opacity: .55; cursor: default }
-.settings-action-btn[hidden] { display: none }
 .loading-msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #202329; color: var(--muted); font-size: 48px; z-index: 1000 }
 .toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 2000; padding: 24px 48px; border-radius: 12px; background: #c9544d; color: #fff; font-size: 30px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; transition: opacity .25s; pointer-events: none }
 .toast.visible { opacity: 1 }
@@ -730,53 +730,179 @@ button { touch-action: manipulation; cursor: pointer }
 @keyframes shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
 @keyframes weather-spin { to { transform: rotate(360deg) } }
 
-/* Settings */
-.settings-page { padding: 0; background: #20262d; overflow: hidden }
-.settings-layout { display: grid; grid-template-columns: minmax(260px, 24%) minmax(0, 1fr); height: 100%; min-height: 0 }
-.settings-nav { display: flex; flex-direction: column; background: #151c23; box-shadow: inset -10px 0 18px rgba(0,0,0,.35); overflow-y: auto }
+/* Settings. Sizes are 1.25 × the design, because #app-root is drawn at 80 %. */
+.settings-page { padding: 0; background: var(--dark); overflow: hidden }
+.settings-layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); height: 100%; min-height: 0 }
+.settings-nav { display: flex; flex-direction: column; gap: 8px; padding: 25px 15px; background: var(--top); overflow-y: auto }
 .settings-nav-item {
-  display: flex; align-items: center; gap: 22px; min-height: 118px; padding: 0 40px; flex-shrink: 0;
-  border: 0; border-bottom: 3px solid #111820; background: #20272f; color: var(--cream);
-  font-size: 32px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 20px; min-height: 100px; padding: 0 25px; flex-shrink: 0;
+  border: 0; border-radius: 12px; background: transparent; color: var(--cream);
+  font-size: 28px; font-weight: 500; text-align: left; cursor: pointer;
 }
-.settings-nav-item:nth-child(even) { background: #1a2129 }
-.settings-nav-item.active { background: #2a333d; box-shadow: inset 8px 0 0 var(--blue) }
-.settings-nav-item .material-symbols-rounded { font-size: 40px; color: var(--muted) }
-.settings-nav-item.active .material-symbols-rounded { color: var(--blue) }
-.settings-content { display: flex; flex-direction: column; gap: 40px; padding: 56px 72px; overflow-y: auto; min-width: 0 }
-.settings-content > h2 { color: var(--muted); font-size: 40px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px }
-.settings-group h3 { color: var(--muted); font-size: 26px; font-weight: 700; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px }
-.settings-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+.settings-nav-item:hover { background: rgba(255,255,255,.04) }
+.settings-nav-item.active { background: var(--panel); font-weight: 700 }
+.settings-nav-item .material-symbols-rounded { font-size: 36px; color: var(--muted) }
+.settings-nav-item.active .material-symbols-rounded { color: #8ccce6 }
+.settings-content { display: flex; flex-direction: column; gap: 30px; padding: 45px 60px; overflow-y: auto; min-width: 0 }
+.settings-content > h2 { font-size: 45px; font-weight: 700; color: var(--cream) }
+.settings-intro { margin-top: -20px; color: var(--muted); font-size: 25px; line-height: 1.4 }
+.settings-content h3 { color: var(--muted); font-size: 25px; font-weight: 700 }
+.wall-settings { display: flex; flex-direction: column; gap: 14px }
+.wall-settings h3 + .settings-card { margin-bottom: 20px }
+
+.settings-card { border-radius: 15px; background: var(--panel); box-shadow: 0 8px 20px rgba(0,0,0,.3) }
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 30px;
+  min-height: 130px; padding: 20px 30px; border-bottom: 1px solid var(--panel2);
+}
+.settings-row:last-child { border-bottom: 0 }
+.settings-row-text { display: flex; flex-direction: column; gap: 5px; min-width: 0 }
+.settings-row-title { font-size: 30px; font-weight: 600; color: var(--cream) }
+.settings-row-hint { font-size: 22px; line-height: 1.35; color: var(--muted) }
+.settings-value { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 27px; overflow-wrap: anywhere; text-align: right }
 .settings-note { color: var(--muted); font-size: 22px; line-height: 1.4; max-width: 46em }
 .settings-message { min-height: 1.4em; color: var(--muted); font-size: 22px }
+.settings-message:empty { display: none }
 .settings-message.ok { color: #8fda8f }
 .settings-message.error { color: #ffd2d2 }
-.settings-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 32px; font-size: 26px }
-.settings-facts dt { color: var(--muted) }
-.settings-facts dd { color: var(--cream); overflow-wrap: anywhere }
-.conn-status::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; background: #3fcf6a; vertical-align: middle }
-.conn-status.offline::before { background: #e0483e }
-.settings-save { align-self: flex-start }
-.settings-segment { display: flex; gap: 0; border: 3px solid #252b35; border-radius: 8px; overflow: hidden; width: fit-content }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 20px; align-items: center }
+
+.settings-action-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 80px; padding: 0 35px;
+  border: 3px solid #232832; border-radius: 10px; background: linear-gradient(#666a72, #4d5159); color: var(--cream);
+  font-size: 28px; font-weight: 700; cursor: pointer;
+}
+.settings-action-btn:hover { background: linear-gradient(#73777f, #585c64) }
+.settings-action-btn.primary { background: linear-gradient(#60b9db, #4d9ac7); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35) }
+.settings-action-btn.primary:hover { background: linear-gradient(#6cc3e3, #56a4d0) }
+.settings-action-btn.danger { border: 2px solid #c9544d; background: transparent; color: #ff9a92 }
+.settings-action-btn.danger:hover { background: rgba(201,84,77,.15) }
+.settings-action-btn .material-symbols-rounded { font-size: 34px }
+.settings-action-btn:disabled { opacity: .55; cursor: default }
+.settings-action-btn[hidden] { display: none }
+
+.settings-segment {
+  display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; flex-shrink: 0; min-width: 400px;
+  border: 3px solid #232832; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 18px rgba(0,0,0,.35);
+}
 .settings-btn {
-  padding: 22px 56px; border: 0; border-right: 2px solid #252b35;
-  background: linear-gradient(#666a72, #4d5159); color: var(--muted);
-  font-size: 38px; font-weight: 700; cursor: pointer;
+  min-height: 75px; padding: 0 22px; border: 0; border-right: 3px solid #232832;
+  background: linear-gradient(#666a72, #4d5159); color: var(--cream);
+  font-size: 28px; font-weight: 700; white-space: nowrap; cursor: pointer;
 }
 .settings-btn:last-child { border-right: 0 }
-.settings-btn.active { background: linear-gradient(#43bbe1, #248cc1); color: #fff }
+.settings-btn.active { background: linear-gradient(#60b9db, #4d9ac7); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35) }
 
-.loc-list { display: flex; flex-direction: column; gap: 8px }
-.loc-list-item { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px;
-  padding: 14px 18px; border-radius: 8px; background: #2d323a; border: 1px solid rgba(255,255,255,.04) }
-.loc-list-item.loc-home { grid-template-columns: 1fr auto }
-.loc-list-name { font-size: 24px; font-weight: 600; color: var(--cream) }
-.loc-home-badge { font-size: 14px; color: var(--blue); font-weight: 700; margin-left: 8px; vertical-align: middle }
-.loc-list-coords { font-size: 18px; color: var(--muted) }
-.loc-delete-btn { background: transparent; border: 0; color: #c9544d; cursor: pointer; display: flex;
-  align-items: center; justify-content: center; padding: 6px; border-radius: 6px }
-.loc-delete-btn .material-symbols-rounded { font-size: 28px }
-.loc-delete-btn:hover { background: rgba(201,84,77,.2) }
+.settings-switch { flex-shrink: 0; width: 110px; height: 70px; padding: 0; border: 0; background: transparent; display: grid; place-items: center }
+.settings-switch span {
+  width: 100px; height: 55px; box-sizing: border-box; padding: 5px; border-radius: 28px; background: #4d5159;
+  display: flex; transition: background .15s;
+}
+.settings-switch span::after { content: ''; width: 45px; height: 45px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); transition: transform .15s }
+.settings-switch[aria-checked=true] span { background: linear-gradient(#60b9db, #4d9ac7) }
+.settings-switch[aria-checked=true] span::after { transform: translateX(45px) }
+.settings-switch:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 30px }
+
+.settings-times { display: flex; align-items: center; gap: 15px; color: var(--muted); font-size: 30px }
+.settings-time {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; width: 190px; min-height: 80px;
+  border: 3px solid #232832; border-radius: 10px; background: var(--dark);
+}
+.settings-time span { font-size: 20px; color: var(--muted) }
+.settings-time input {
+  width: 100%; padding: 0; border: 0; background: transparent; color: var(--cream); outline: none;
+  font-size: 33px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+}
+.settings-time:focus-within { border-color: var(--blue) }
+.settings-time:has(input[aria-invalid=true]) { border-color: #c9544d }
+.settings-time:has(input:disabled) { opacity: .5 }
+.wall-time-error { margin: -6px 0 6px }
+
+.loc-home-badge {
+  margin-left: 15px; padding: 3px 12px; border-radius: 8px; vertical-align: middle;
+  background: rgba(96,185,219,.2); color: #8ccce6; font-size: 20px; font-weight: 700;
+}
+.settings-icon-btn {
+  flex-shrink: 0; width: 70px; height: 70px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--cream); cursor: pointer;
+}
+.settings-icon-btn .material-symbols-rounded { font-size: 34px }
+.settings-icon-btn:hover:not(:disabled) { background: rgba(255,255,255,.08) }
+.settings-icon-btn:disabled { opacity: .3; cursor: default }
+.loc-delete-btn { color: #ff9a92 }
+.loc-delete-btn:hover { background: rgba(201,84,77,.2) !important }
+.loc-list .settings-row { min-height: 120px; padding-right: 20px }
+.room-order { display: flex; gap: 6px }
+
+.settings-status { justify-content: flex-start; gap: 25px; min-height: 140px }
+.settings-status-dot { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #4fbf86; box-shadow: 0 0 12px rgba(79,191,134,.35) }
+.settings-status.offline .settings-status-dot { background: #e0483e; box-shadow: 0 0 12px rgba(224,72,62,.35) }
+.settings-status-title { font-size: 35px; font-weight: 700 }
+.settings-row:has(.conn-server) { min-height: 100px }
+
+.settings-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px }
+.settings-box { display: flex; flex-direction: column; gap: 12px; padding: 30px }
+.settings-box h3 { color: var(--cream); font-size: 30px }
+.settings-box-actions { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 15px }
+.settings-warning { padding: 22px 30px; border-radius: 15px; background: rgba(241,199,109,.12); color: var(--cream); font-size: 25px }
+
+.settings-version { min-height: 150px; padding: 35px 30px }
+.settings-version-name { font-size: 45px; font-weight: 700 }
+
+@media (max-width: 1200px) {
+  .settings-layout { grid-template-columns: 320px minmax(0, 1fr) }
+  .settings-nav-item { min-height: 84px; padding: 0 20px; gap: 16px; font-size: 24px }
+  .settings-nav-item .material-symbols-rounded { font-size: 30px }
+  .settings-content { padding: 36px 38px; gap: 26px }
+  .settings-content > h2 { font-size: 36px }
+  .settings-intro { font-size: 21px }
+  .settings-row { min-height: 110px; padding: 16px 24px; gap: 20px }
+  .settings-row-title { font-size: 25px }
+  .settings-row-hint { font-size: 19px }
+  .settings-segment { min-width: 320px }
+  .settings-btn { min-height: 64px; padding: 0 16px; font-size: 23px }
+  .settings-action-btn { min-height: 68px; padding: 0 26px; font-size: 23px }
+  .settings-time { width: 150px; min-height: 68px }
+  .settings-time input { font-size: 27px }
+  .settings-version-name { font-size: 36px }
+}
+
+@media (max-width: 900px) {
+  .settings-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) }
+  .settings-nav { flex-direction: row; gap: 6px; padding: 10px; overflow-x: auto; overflow-y: hidden }
+  .settings-nav-item { min-height: 60px; padding: 0 16px; gap: 10px; font-size: 18px; white-space: nowrap }
+  .settings-nav-item .material-symbols-rounded { font-size: 24px }
+  .settings-content { padding: 24px 18px; gap: 20px }
+  .settings-content > h2 { font-size: 28px }
+  .settings-intro { margin-top: -12px; font-size: 17px }
+  .settings-content h3 { font-size: 19px }
+  .settings-row { flex-wrap: wrap; min-height: 0; padding: 16px 18px; gap: 14px }
+  .settings-row-title { font-size: 21px }
+  .settings-row-hint, .settings-note, .settings-message { font-size: 16px }
+  .settings-segment { min-width: 0; width: 100% }
+  .settings-btn { min-height: 52px; padding: 0 10px; font-size: 18px }
+  .settings-action-btn { min-height: 56px; padding: 0 18px; font-size: 18px }
+  .settings-action-btn .material-symbols-rounded { font-size: 26px }
+  .settings-icon-btn { width: 52px; height: 52px }
+  .settings-icon-btn .material-symbols-rounded { font-size: 28px }
+  .settings-switch { width: 80px; height: 52px }
+  .settings-switch span { width: 72px; height: 40px; padding: 4px }
+  .settings-switch span::after { width: 32px; height: 32px }
+  .settings-switch[aria-checked=true] span::after { transform: translateX(32px) }
+  .settings-time { width: 120px; min-height: 56px }
+  .settings-time input { font-size: 22px }
+  .settings-time span { font-size: 15px }
+  .settings-status-dot { width: 40px; height: 40px }
+  .settings-status-title { font-size: 26px }
+  .settings-value { font-size: 18px; text-align: left }
+  .settings-boxes { grid-template-columns: 1fr; gap: 16px }
+  .settings-box { padding: 20px }
+  .settings-box h3 { font-size: 22px }
+  .settings-warning { padding: 16px 18px; font-size: 17px }
+  .settings-version { padding: 20px 18px }
+  .settings-version-name { font-size: 28px }
+  .loc-home-badge { font-size: 14px }
+}
 
 .location-picker { width: min(520px, 100%) }
 .loc-results { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto }
@@ -787,14 +913,18 @@ button { touch-action: manipulation; cursor: pointer }
 }
 .loc-result:hover { background: #3a3f47 }
 
-.room-item { grid-template-columns: 1fr auto auto !important }
 .loc-result strong { font-size: 18px; font-weight: 600 }
 .loc-result small { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
 @media (max-width: 1200px) {
-  .app-header { height: 86px; grid-template-columns: 96px 1fr 1fr 1.35fr; padding: 0 46px }
+  .app-header { height: 86px; gap: 24px; padding: 0 46px }
+  .header-left { gap: 28px }
+  .header-right { gap: 22px }
   .header-back .material-symbols-rounded { font-size: 44px }
-  .header-title, .header-time, .header-date { font-size: 34px }
+  .header-title { font-size: 34px }
+  .header-time { font-size: 50px }
+  .header-date { font-size: 28px }
+  .connection-dot { height: 40px; padding: 0 16px 0 13px; gap: 8px; font-size: 19px }
   .tabbar { height: 140px; padding-top: 24px }
   .seg-btn { height: 82px; font-size: 34px }
   .segmented { grid-auto-columns: 240px }
@@ -815,8 +945,8 @@ button { touch-action: manipulation; cursor: pointer }
 
   .weather-tabs { height: 140px; padding-top: 24px }
   .weather-tab { width: 240px; height: 86px; font-size: 32px }
-  .forecast-row { height: 140px; padding: 0 36px }
-  .forecast-date { padding: 6px 16px; font-size: 16px }
+  .forecast-row { height: 140px; padding: 0 36px; grid-template-columns: 104px 1fr 180px 100px; column-gap: 24px }
+  .forecast-date { padding: 8px 14px; border-radius: 8px; font-size: 21px }
   .forecast-day { font-size: 40px }
   .forecast-temp { font-size: 72px }
   .forecast-icon { width: 110px; height: 90px }
@@ -895,22 +1025,13 @@ button { touch-action: manipulation; cursor: pointer }
   .bp-overlay-marker { width: 62px; height: 62px; border-width: 3px }
   .bp-overlay-marker .material-symbols-rounded { font-size: 26px }
   .bp-overlay-marker small { font-size: 11px }
-  .settings-nav-item { min-height: 96px; padding: 0 30px; gap: 16px; font-size: 26px }
-  .settings-nav-item .material-symbols-rounded { font-size: 32px }
-  .settings-content { padding: 42px 38px; gap: 30px }
-  .settings-content > h2 { font-size: 30px }
-  .settings-group h3 { font-size: 22px }
-  .settings-facts { font-size: 22px }
-  .settings-btn { padding: 16px 34px; font-size: 26px }
-  .settings-action-btn { padding: 14px 24px; font-size: 22px }
-  .loc-list-item { gap: 8px; padding: 12px 14px }
-  .loc-list-name { font-size: 20px }
-  .loc-list-coords { font-size: 15px }
 }
 
 @media (max-width: 900px) {
-  .app-header { height: 72px; grid-template-columns: 58px 1fr; padding: 0 18px }
+  .app-header { height: 72px; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 0 18px }
+  .header-left { gap: 16px }
   .header-time, .header-date { display: none }
+  .connection-dot { height: 36px; padding: 0 14px 0 12px; gap: 7px; font-size: 16px }
   .header-title { font-size: 26px }
   .header-back { font-size: 42px }
   .tabbar { height: 108px; padding-top: 18px }
@@ -940,26 +1061,14 @@ button { touch-action: manipulation; cursor: pointer }
   .home-menu-icon { grid-row: 1 / -1; font-size: 46px; margin: 0; align-self: center }
   .home-menu-card strong { font-size: 30px }
   .home-menu-card small { font-size: 16px }
-  .settings-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) }
-  .settings-nav { flex-direction: row; overflow-x: auto; overflow-y: hidden; box-shadow: inset 0 -8px 14px rgba(0,0,0,.3) }
-  .settings-nav-item { min-height: 64px; padding: 0 18px; gap: 10px; font-size: 18px; border-bottom: 0; border-right: 3px solid #111820; white-space: nowrap }
-  .settings-nav-item.active { box-shadow: inset 0 -5px 0 var(--blue) }
-  .settings-nav-item .material-symbols-rounded { font-size: 24px }
-  .settings-content { padding: 28px 18px; gap: 24px }
-  .settings-content > h2 { font-size: 24px }
-  .settings-group h3 { font-size: 18px }
-  .settings-note, .settings-message { font-size: 18px }
-  .settings-facts { font-size: 18px; gap: 10px 18px }
-  .settings-btn { padding: 14px 26px; font-size: 20px }
-  .settings-action-btn { padding: 12px 18px; font-size: 18px }
   .weather-layout { grid-template-columns: 1fr; grid-template-rows: 44% 56% }
   .weather-tabs { height: 72px; padding-top: 10px }
   .weather-tab { height: 50px; width: 110px; font-size: 17px; border-width: 2px }
   .skeleton-row { height: 80px; grid-template-columns: 72px 1fr 58px 60px; padding: 0 14px }
   .skeleton-icon-lg { width: min(200px, 50vw); height: 160px }
   .skeleton-temp { height: 60px; width: 110px }
-  .forecast-row { height: 80px; grid-template-columns: 72px 1fr 58px 60px; padding: 0 14px }
-  .forecast-date { font-size: 14px; padding: 4px 10px }
+  .forecast-row { height: 80px; grid-template-columns: 70px 1fr 58px 60px; column-gap: 12px; padding: 0 14px }
+  .forecast-date { font-size: 15px; padding: 5px 9px; border-radius: 6px }
   .forecast-day { font-size: 19px }
   .forecast-temp { font-size: 30px }
   .forecast-icon { width: 46px; height: 38px; padding-right: 4px }
@@ -1040,9 +1149,6 @@ button { touch-action: manipulation; cursor: pointer }
   .bp-overlay-marker .material-symbols-rounded { font-size: 24px }
   .bp-overlay-marker small { font-size: 10px }
   .bp-overlay-marker.on { box-shadow: 0 0 14px rgba(255,211,75,.6), inset 0 0 8px rgba(255,255,255,.15) }
-  .loc-list-item { grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px }
-  .loc-list-item.loc-home { grid-template-columns: 1fr }
-  .loc-list-name { font-size: 17px }
 }
 .scenes-grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 60px; align-content: flex-start }
 .scene-btn {
@@ -1054,38 +1160,34 @@ button { touch-action: manipulation; cursor: pointer }
 .scene-btn .material-symbols-rounded { font-size: 72px; color: var(--muted) }
 .scene-btn-name { font-size: 30px; font-weight: 700; text-align: center }
 
-/* The 12px dot sits centred in a 40px hit area, so 1px offsets put the dot itself 15px from the edges. */
-.connection-status { position: absolute; top: 1px; right: 1px; z-index: 6 }
+/* A pill with a green or red dot and a short status; pressing it shows the last update. */
+.connection-status { position: relative; flex-shrink: 0; z-index: 6 }
 .connection-dot {
-  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px 0 16px;
+  border: 2px solid rgba(255,255,255,.12); border-radius: 999px; background: #272a31;
+  color: var(--cream); font: inherit; font-size: 22px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
 .connection-dot::before {
-  content: ''; width: 12px; height: 12px; border-radius: 50%;
-  background: #3fcf6a; box-shadow: 0 0 5px rgba(63,207,106,.6);
+  content: ''; flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%;
+  background: #3fcf6a; box-shadow: 0 0 5px rgba(63,207,106,.45);
 }
-.connection-status.offline .connection-dot::before { background: #e0483e; box-shadow: 0 0 5px rgba(224,72,62,.65) }
-.connection-dot:focus-visible { outline: 2px solid #fff; outline-offset: -8px }
+.connection-status.offline .connection-dot::before { background: #e0483e; box-shadow: 0 0 5px rgba(224,72,62,.55) }
+.connection-dot:hover { background: #2f333b }
+.connection-dot:focus-visible { outline: 2px solid #fff; outline-offset: 2px }
 .connection-tooltip {
-  position: absolute; top: calc(100% + 2px); right: 0; z-index: 20;
+  position: absolute; top: calc(100% + 12px); right: 0; z-index: 20;
   width: max-content; max-width: min(520px, 80vw); padding: 12px 18px;
   border: 1px solid #8e98a5; border-radius: 8px; background: #20262d; color: var(--cream);
   box-shadow: 0 6px 16px rgba(0,0,0,.5); font-size: 22px; font-weight: 600; line-height: 1.4;
   white-space: pre-line; text-align: left;
 }
 .connection-tooltip::before {
-  content: ''; position: absolute; top: -8px; right: 13px; width: 14px; height: 14px;
+  content: ''; position: absolute; top: -8px; right: 26px; width: 14px; height: 14px;
   background: #20262d; border-left: 1px solid #8e98a5; border-top: 1px solid #8e98a5; transform: rotate(45deg);
 }
 .connection-tooltip[hidden] { display: none }
 #app-root.night-dimmed::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.57); pointer-events: none; z-index: 1001 }
 
-.wall-settings, .wall-settings-times { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center }
-.wall-settings { align-items: flex-start; flex-direction: column; font-size: clamp(16px, 1.6vw, 26px) }
-.wall-settings label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap }
-.wall-settings input:not([type=checkbox]) { color-scheme: dark; color: var(--cream); background: #303842; border: 1px solid #687380; border-radius: 5px; padding: 5px 8px }
-.wall-settings input[type=number] { width: 4.5em }
-.wall-settings input.time-24 { width: 4.2em; font-variant-numeric: tabular-nums; text-align: center }
 
 .schedule-editor {
   flex: 1;

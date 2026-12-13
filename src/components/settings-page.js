@@ -29,80 +29,129 @@ function padTime(value) {
   return value.trim().padStart(5, '0')
 }
 
+// The choices for returning to Home; a saved value that is not one of them is shown as well.
+const HOME_AFTER = [0, 1, 5, 10, 30]
+
+// One line in a settings card: a title with an optional explanation, and the control on the right.
+function row(title, hint, control) {
+  return `<div class="settings-row">
+    <div class="settings-row-text">
+      <span class="settings-row-title">${title}</span>
+      ${hint ? `<span class="settings-row-hint">${hint}</span>` : ''}
+    </div>
+    ${control}
+  </div>`
+}
+
 function segment(setting, options) {
   return `<div class="settings-segment">
     ${options.map(([value, label]) => `
-      <button class="settings-btn${store[setting] === value ? ' active' : ''}" type="button" data-setting="${setting}" data-value="${value}">${label}</button>
+      <button class="settings-btn${store[setting] === value ? ' active' : ''}" type="button" data-setting="${setting}" data-value="${value}" aria-pressed="${store[setting] === value}">${label}</button>
     `).join('')}
   </div>`
 }
 
+function intro(key) {
+  return `<p class="settings-intro">${t(key)}</p>`
+}
+
 function generalSection() {
   return `
-    <div class="settings-group">
-      <h3>${t('settings.language')}</h3>
-      ${segment('language', [['english', t('settings.english')], ['norwegian', t('settings.norwegian')]])}
-    </div>
-    <div class="settings-group">
-      <h3>${t('settings.units')}</h3>
-      ${segment('units', [['metric', t('settings.metric')], ['imperial', t('settings.imperial')]])}
+    ${intro('settings.general_intro')}
+    <div class="settings-card">
+      ${row(t('settings.language'), t('settings.language_hint'), segment('language', [['english', t('settings.english')], ['norwegian', t('settings.norwegian')]]))}
+      ${row(t('settings.units'), t('settings.units_hint'), segment('units', [['metric', t('settings.metric')], ['imperial', t('settings.imperial')]]))}
     </div>
   `
 }
 
 function wallSection() {
   const wall = store.wallPanel
-  const time = (name, value) => `<input name="${name}" class="time-24" type="text" inputmode="numeric" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" required value="${escapeHtml(value)}">`
+  const time = (name, label, value) => `
+    <label class="settings-time">
+      <span>${label}</span>
+      <input name="${name}" class="time-24" type="text" inputmode="numeric" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" required value="${escapeHtml(value)}">
+    </label>`
+  const choices = [...new Set([...HOME_AFTER, wall.homeAfter])].sort((a, b) => a - b)
+  const homeAfter = `<div class="settings-segment">
+    ${choices.map((minutes) => `
+      <button class="settings-btn${wall.homeAfter === minutes ? ' active' : ''}" type="button" data-home-after="${minutes}" aria-pressed="${wall.homeAfter === minutes}">${minutes === 0 ? t('wall.never') : t('wall.minutes', { count: minutes })}</button>
+    `).join('')}
+  </div>`
+  const toggle = `<button class="settings-switch" type="button" name="nightDimming" role="switch" aria-checked="${wall.nightDimming}" aria-label="${t('wall.dim_title')}"><span></span></button>`
+  const times = `<div class="settings-times">${time('nightStart', t('wall.from'), wall.nightStart)}<span aria-hidden="true">–</span>${time('nightEnd', t('wall.until'), wall.nightEnd)}</div>`
   return `
-    <form class="wall-settings">
-      <label><input name="nightDimming" type="checkbox"${wall.nightDimming ? ' checked' : ''}> ${t('wall.night_dimming')}</label>
-      <div class="wall-settings-times">
-        <label>${t('wall.from')} ${time('nightStart', wall.nightStart)}</label>
-        <label>${t('wall.until')} ${time('nightEnd', wall.nightEnd)}</label>
+    ${intro('settings.wall_intro')}
+    <form class="wall-settings" novalidate>
+      <h3>${t('wall.night_dimming')}</h3>
+      <div class="settings-card">
+        ${row(t('wall.dim_title'), t('wall.dim_hint'), toggle)}
+        ${row(t('wall.period'), t('wall.period_hint'), times)}
       </div>
-      <label>${t('wall.return_home')} <input name="homeAfter" type="number" min="0" max="180" step="1" value="${wall.homeAfter}" required></label>
-      <button type="submit" class="settings-action-btn settings-save" hidden>${t('wall.save')}</button>
+      <p class="field-error wall-time-error" role="alert" hidden>${t('wall.invalid_time')}</p>
+      <h3>${t('wall.return_title')}</h3>
+      <div class="settings-card">
+        ${row(t('wall.after_idle'), '', homeAfter)}
+      </div>
     </form>
   `
+}
+
+// 59.92, 10.66 → "59,92° N, 10,66° Ø" in Norwegian.
+function coordinates(lat, lon) {
+  const number = (value) => Math.abs(value).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${number(lat)}° ${t(lat < 0 ? 'settings.south' : 'settings.north')}, ${number(lon)}° ${t(lon < 0 ? 'settings.west' : 'settings.east')}`
 }
 
 function weatherSection() {
   const locs = store.weatherLocations
   return `
+    ${intro('settings.weather_intro')}
     ${locs.length === 0 ? `<p class="settings-note">${t('weather.no_locations')}</p>` : `
-      <div class="loc-list">
+      <div class="settings-card loc-list">
         ${locs.map((loc, i) => `
-          <div class="loc-list-item${loc.isHome ? ' loc-home' : ''}">
-            <span class="loc-list-name">${escapeHtml(loc.name)}${loc.isHome ? ` <span class="loc-home-badge">${t('settings.home_badge')}</span>` : ''}</span>
-            <span class="loc-list-coords">${loc.lat.toFixed(2)}, ${loc.lon.toFixed(2)}</span>
+          <div class="settings-row loc-list-item${loc.isHome ? ' loc-home' : ''}">
+            <div class="settings-row-text">
+              <span class="settings-row-title loc-list-name">${escapeHtml(loc.name)}${loc.isHome ? ` <span class="loc-home-badge">${t('settings.home_badge')}</span>` : ''}</span>
+              <span class="settings-row-hint loc-list-coords">${coordinates(loc.lat, loc.lon)}</span>
+            </div>
             ${loc.isHome ? '' : `
-              <button class="loc-delete-btn" type="button" data-index="${i}" aria-label="${t('weather.delete_location')} ${escapeHtml(loc.name)}"><span class="material-symbols-rounded">delete</span></button>
+              <button class="settings-icon-btn loc-delete-btn" type="button" data-index="${i}" aria-label="${t('weather.delete_location')} ${escapeHtml(loc.name)}"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
             `}
           </div>
         `).join('')}
       </div>
     `}
     <div class="settings-actions">
-      <button class="settings-action-btn" type="button" id="add-place-btn">${t('settings.add_place')}</button>
+      <button class="settings-action-btn primary" type="button" id="add-place-btn"><span class="material-symbols-rounded" aria-hidden="true">add</span>${t('settings.add_place')}</button>
     </div>
   `
+}
+
+function deviceCount(count) {
+  if (count === 0) return t('settings.no_devices')
+  return count === 1 ? t('settings.one_device') : t('settings.devices', { count })
 }
 
 function roomsSection() {
   const rooms = store.rooms
   return `
+    ${intro('settings.rooms_intro')}
     ${rooms.length === 0 ? `<p class="settings-note">${t('settings.no_rooms')}</p>` : `
-      <div class="loc-list">
-        ${rooms.map((room, i) => {
-          const count = Object.keys(room.entityIds).length
-          return `
-            <div class="loc-list-item room-item">
-              <span class="loc-list-name">${escapeHtml(room.name)}</span>
-              <span class="loc-list-coords">${count === 1 ? t('settings.one_device') : t('settings.devices', { count })}</span>
-              <button class="loc-delete-btn" type="button" data-room-index="${i}" aria-label="${escapeHtml(t('settings.delete_room', { name: room.name }))}"><span class="material-symbols-rounded">delete</span></button>
+      <div class="settings-card loc-list">
+        ${rooms.map((room, i) => `
+          <div class="settings-row loc-list-item room-item">
+            <div class="settings-row-text">
+              <span class="settings-row-title loc-list-name">${escapeHtml(room.name)}</span>
+              <span class="settings-row-hint loc-list-coords">${deviceCount(Object.keys(room.entityIds).length)}</span>
             </div>
-          `
-        }).join('')}
+            <div class="room-order">
+              <button class="settings-icon-btn room-move-btn" type="button" data-room-move="-1" data-index="${i}"${i === 0 ? ' disabled' : ''} aria-label="${escapeHtml(t('settings.move_up', { name: room.name }))}"><span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span></button>
+              <button class="settings-icon-btn room-move-btn" type="button" data-room-move="1" data-index="${i}"${i === rooms.length - 1 ? ' disabled' : ''} aria-label="${escapeHtml(t('settings.move_down', { name: room.name }))}"><span class="material-symbols-rounded" aria-hidden="true">arrow_downward</span></button>
+              <button class="settings-icon-btn loc-delete-btn" type="button" data-room-index="${i}" aria-label="${escapeHtml(t('settings.delete_room', { name: room.name }))}"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
+            </div>
+          </div>
+        `).join('')}
       </div>
     `}
     <p class="settings-note">${t('settings.rooms_hint')}</p>
@@ -111,51 +160,66 @@ function roomsSection() {
 
 function connectionSection() {
   return `
-    <dl class="settings-facts">
-      <dt>${t('settings.server')}</dt><dd class="conn-server">${escapeHtml(store.connectionUrl || '—')}</dd>
-      <dt>${t('settings.status')}</dt><dd class="conn-status"></dd>
-      <dt>${t('settings.last_update')}</dt><dd class="conn-last"></dd>
-    </dl>
+    ${intro('settings.connection_intro')}
+    <div class="settings-card">
+      <div class="settings-row settings-status">
+        <span class="settings-status-dot" aria-hidden="true"></span>
+        <div class="settings-row-text">
+          <span class="settings-status-title conn-status"></span>
+          <span class="settings-row-hint conn-last"></span>
+        </div>
+      </div>
+      ${row(t('settings.server'), '', `<span class="settings-value conn-server">${escapeHtml(store.connectionUrl || '—')}</span>`)}
+    </div>
     <div class="settings-actions">
       <button class="settings-action-btn" type="button" id="ha-browser-login">${t('connection.browser_login')}</button>
-      <button class="settings-action-btn" type="button" id="disconnect-btn">${t('app.disconnect')}</button>
+      <button class="settings-action-btn danger" type="button" id="disconnect-btn">${t('settings.disconnect')}</button>
     </div>
   `
 }
 
 function backupSection() {
+  const box = (title, hint, buttons) => `
+    <div class="settings-card settings-box">
+      <h3>${title}</h3>
+      <p class="settings-row-hint">${hint}</p>
+      <div class="settings-box-actions">${buttons}</div>
+    </div>`
   return `
-    <p class="settings-note">${t('settings.backup_hint')}</p>
-    <div class="settings-group">
-      <h3>${t('settings.file')}</h3>
-      <div class="settings-actions">
-        <button class="settings-action-btn" type="button" id="export-btn">${t('settings.export_file')}</button>
+    ${intro('settings.backup_intro')}
+    <div class="settings-boxes">
+      ${box(t('settings.file'), t('settings.file_hint'), `
+        <button class="settings-action-btn primary" type="button" id="export-btn">${t('settings.export_file')}</button>
         <button class="settings-action-btn" type="button" id="import-btn">${t('settings.import_file')}</button>
-      </div>
-      <input type="file" id="import-file" accept=".json" hidden>
+        <input type="file" id="import-file" accept=".json" hidden>`)}
+      ${box(t('settings.home_assistant'), t('settings.server_hint'), `
+        <button class="settings-action-btn primary" type="button" id="export-server-btn">${t('settings.export_server')}</button>
+        <button class="settings-action-btn" type="button" id="import-server-btn">${t('settings.import_server')}</button>`)}
     </div>
-    <div class="settings-group">
-      <h3>${t('settings.home_assistant')}</h3>
-      <div class="settings-actions">
-        <button class="settings-action-btn" type="button" id="export-server-btn">${t('settings.export_server')}</button>
-        <button class="settings-action-btn" type="button" id="import-server-btn">${t('settings.import_server')}</button>
-      </div>
-    </div>
+    <p class="settings-warning">${t('settings.backup_warning')}</p>
     <div id="server-msg" class="settings-message" role="status"></div>
   `
 }
 
 function aboutSection() {
   return `
-    <dl class="settings-facts">
-      <dt>${t('settings.version')}</dt><dd>${t('update.version', { version: appRelease(), build: appBuild() })}</dd>
-    </dl>
-    <div class="settings-actions">
-      <button class="settings-action-btn" type="button" id="update-check-btn">${t('update.check')}</button>
-      <button class="settings-action-btn" type="button" id="update-install-btn" hidden></button>
-      <button class="settings-action-btn" type="button" id="refresh-btn">${t('settings.reload_app')}</button>
+    ${intro('settings.about_intro')}
+    <div class="settings-card">
+      <div class="settings-row settings-version">
+        <div class="settings-row-text">
+          <span class="settings-version-name">${t('update.app', { version: appRelease() })}</span>
+          <span class="settings-row-hint">${t('update.build', { build: appBuild() })}</span>
+        </div>
+        <div class="settings-actions">
+          <button class="settings-action-btn" type="button" id="update-install-btn" hidden></button>
+          <button class="settings-action-btn primary" type="button" id="update-check-btn">${t('update.check')}</button>
+        </div>
+      </div>
     </div>
     <div id="update-msg" class="settings-message" role="status"></div>
+    <div class="settings-card">
+      ${row(t('settings.reload_app'), t('settings.reload_hint'), `<button class="settings-action-btn" type="button" id="refresh-btn">${t('settings.reload')}</button>`)}
+    </div>
   `
 }
 
@@ -222,33 +286,47 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
     if (_section === 'about') setupUpdate()
   }
 
+  // Each change is saved at once. A time is saved when it is valid and the field is left.
   function setupWall() {
-    const wall = store.wallPanel
     const form = el.querySelector('.wall-settings')
-    const nightToggle = form.elements.nightDimming
-    const save = form.querySelector('.settings-save')
+    const toggle = form.querySelector('.settings-switch')
+    const timeError = form.querySelector('.wall-time-error')
+    const times = [form.elements.nightStart, form.elements.nightEnd]
+    const save = (changes) => store.setWallPanel({ ...store.wallPanel, ...changes })
+
     function syncNightFields() {
-      form.elements.nightStart.disabled = !nightToggle.checked
-      form.elements.nightEnd.disabled = !nightToggle.checked
+      const on = toggle.getAttribute('aria-checked') === 'true'
+      for (const input of times) input.disabled = !on
     }
     syncNightFields()
-    nightToggle.addEventListener('change', syncNightFields)
-    form.addEventListener('input', () => {
-      wallChanged = true
-      save.hidden = false
+
+    toggle.addEventListener('click', () => {
+      const on = toggle.getAttribute('aria-checked') !== 'true'
+      toggle.setAttribute('aria-checked', String(on))
+      syncNightFields()
+      save({ nightDimming: on })
     })
-    form.addEventListener('submit', (event) => {
-      event.preventDefault()
-      store.setWallPanel({
-        nightDimming: nightToggle.checked,
-        nightStart: padTime(form.elements.nightStart.value) || wall.nightStart,
-        nightEnd: padTime(form.elements.nightEnd.value) || wall.nightEnd,
-        homeAfter: form.elements.homeAfter.valueAsNumber,
+
+    for (const input of times) {
+      input.addEventListener('input', () => { wallChanged = true })
+      input.addEventListener('change', () => {
+        const valid = input.checkValidity()
+        input.setAttribute('aria-invalid', String(!valid))
+        timeError.hidden = times.every((field) => field.checkValidity())
+        if (!valid) return
+        input.value = padTime(input.value)
+        save({ [input.name]: input.value })
+        wallChanged = !timeError.hidden
       })
-      wallChanged = false
-      save.hidden = true
-      store.showToast(t('wall.saved'))
+    }
+
+    form.querySelectorAll('[data-home-after]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        save({ homeAfter: parseInt(btn.dataset.homeAfter) })
+        render()
+      })
     })
+    form.addEventListener('submit', (event) => event.preventDefault())
   }
 
   function setupWeather() {
@@ -270,6 +348,23 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
   }
 
   function setupRooms() {
+    el.querySelectorAll('[data-room-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const index = parseInt(btn.dataset.index)
+        const direction = parseInt(btn.dataset.roomMove)
+        const target = index + direction
+        const rooms = [...store.rooms]
+        if (target < 0 || target >= rooms.length) return
+        ;[rooms[index], rooms[target]] = [rooms[target], rooms[index]]
+        store.setRooms(rooms)
+        render()
+        // Keep the focus on the moved room, or on its other arrow when it reached the end of the list.
+        const same = el.querySelector(`[data-room-move="${direction}"][data-index="${target}"]`)
+        const other = el.querySelector(`[data-room-move="${-direction}"][data-index="${target}"]`)
+        ;(same && !same.disabled ? same : other)?.focus()
+      })
+    })
+
     el.querySelectorAll('[data-room-index]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const index = parseInt(btn.dataset.roomIndex)
@@ -293,9 +388,12 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
     if (!status) return
     status.textContent = store.online ? t('settings.online') : t('settings.offline')
     status.classList.toggle('offline', !store.online)
+    el.querySelector('.settings-status').classList.toggle('offline', !store.online)
     el.querySelector('.conn-last').textContent = store.lastDeviceUpdate
-      ? new Date(store.lastDeviceUpdate).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'medium' })
+      ? t('settings.last_update', { time: new Date(store.lastDeviceUpdate).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) })
       : t('settings.never')
+    // Logging in through Home Assistant is only useful when the panel is not connected.
+    el.querySelector('#ha-browser-login').hidden = store.online
   }
 
   function setupConnection() {
@@ -405,7 +503,10 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
           installBtn.textContent = t('update.install', { version: answer.latest })
           installBtn.hidden = false
         } else {
-          show(t('update.latest', { version: answer.installed || answer.latest }), 'ok')
+          const installed = answer.installed || answer.latest
+          // The check reads the copy installed in Home Assistant; this page may still run an older one.
+          const stale = installed !== appRelease() ? ' ' + t('update.running_other', { running: appRelease(), installed }) : ''
+          show(t('update.latest', { version: installed }) + stale, stale ? '' : 'ok')
         }
       } catch (err) {
         fail(err)

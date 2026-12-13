@@ -1,3 +1,4 @@
+import { describeConnectionError } from './api/connection-errors.js'
 import { store, onChange } from './store.js'
 import { t, locale } from './i18n.js'
 import { getSavedUrl } from './api/auth.js'
@@ -94,12 +95,19 @@ export function App() {
     const message = document.createElement('p')
     message.setAttribute('role', 'status')
     const error = configError || store.error
+    const described = configError ? null : describeConnectionError(store.error, store.connectionUrl || config.serverUrl)
     if (loadingConfig || store.connecting) {
       message.textContent = t(loadingConfig ? 'connection.loading_config' : 'connection.connecting')
     } else {
-      message.textContent = error || t('connection.disconnected')
+      message.textContent = described?.text || error || t('connection.disconnected')
     }
     panel.append(heading, message)
+    if (!loadingConfig && !store.connecting && described?.field === 'url') {
+      const hint = document.createElement('p')
+      hint.className = 'hint'
+      hint.textContent = t('connection.url_hint')
+      panel.append(hint)
+    }
     if (!loadingConfig && !store.connecting) {
       const retry = document.createElement('button')
       retry.type = 'button'
@@ -139,7 +147,14 @@ export function App() {
 
     const header = document.createElement('header')
     header.className = 'app-header'
-    header.innerHTML = `<button class="header-back" type="button" aria-label="${t('app.disconnect')}"><span class="material-symbols-rounded">arrow_back</span></button><div class="header-title"></div><div class="header-time"></div><div class="header-date"></div>`
+    header.innerHTML = `
+      <div class="header-left">
+        <button class="header-back" type="button" aria-label="${t('app.disconnect')}"><span class="material-symbols-rounded">arrow_back</span></button>
+        <div class="header-title"></div>
+      </div>
+      <div class="header-time"></div>
+      <div class="header-right"><div class="header-date"></div></div>
+    `
     header.querySelector('.header-back').addEventListener('click', () => {
       if (store.currentView === 'home') {
         disconnect()
@@ -164,10 +179,11 @@ export function App() {
 
     const connectionStatus = document.createElement('div')
     connectionStatus.className = 'connection-status'
-    connectionStatus.innerHTML = '<button class="connection-dot" type="button" aria-expanded="false"></button><div class="connection-tooltip" role="status" hidden></div>'
+    connectionStatus.innerHTML = '<button class="connection-dot" type="button" aria-expanded="false"><span class="connection-label"></span></button><div class="connection-tooltip" role="status" hidden></div>'
     const dot = connectionStatus.querySelector('.connection-dot')
+    const label = connectionStatus.querySelector('.connection-label')
     const tooltip = connectionStatus.querySelector('.connection-tooltip')
-    header.appendChild(connectionStatus)
+    header.querySelector('.header-right').appendChild(connectionStatus)
     let tooltipTimer
     const hideTooltip = () => {
       clearTimeout(tooltipTimer)
@@ -196,6 +212,8 @@ export function App() {
         time: new Date(update).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }),
       })
       if (dot.getAttribute('aria-label') !== state) dot.setAttribute('aria-label', state)
+      const short = t(store.online ? 'app.status_online' : 'app.status_offline')
+      if (label.textContent !== short) label.textContent = short
       const message = [state, last].filter(Boolean).join('\n')
       if (tooltip.textContent !== message) tooltip.textContent = message
     }

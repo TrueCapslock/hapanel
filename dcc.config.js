@@ -4,8 +4,8 @@ export default {
     {
       id: 'dev',
       label: 'Dev server',
-      command: 'npm run dev',
-      watch: true,
+      // Shown as "Start Dev server" / "Stop Dev server"; stopping ends the whole process tree.
+      toggle: { start: 'npm run dev' },
       group: 'Development',
     },
     {

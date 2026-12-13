@@ -61,7 +61,7 @@ test('the connection dialog prefills the address and connects with the token', a
   const dialog = mount(ConnectionDialog({}, 'http://saved.local:8123', 'Earlier failure'))
   t.after(() => dialog._cleanup())
   assert.equal($(dialog, '#ha-url').value, 'http://saved.local:8123')
-  assert.equal($(dialog, '#conn-error').textContent, 'Earlier failure')
+  assert.equal($(dialog, '#conn-error').textContent, 'Earlier failure', 'other errors stay in the general box')
   assert.equal($(dialog, '#conn-error').style.display, 'block')
 
   const form = $(dialog, '#conn-form')
@@ -88,9 +88,68 @@ test('a failed manual connection shows the error in the dialog', async (t) => {
   assert.equal($(dialog, '#ha-token').value, 'bad', 'the configured token is prefilled')
   $(dialog, '#conn-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await settle()
-  assert.equal($(dialog, '#conn-error').textContent, 'Invalid Home Assistant token')
+  assert.equal($(dialog, '#token-error').textContent, tr('connection.bad_token'), 'the error is shown under the token field')
+  assert.equal($(dialog, '#token-error').hidden, false)
+  assert.equal($(dialog, '#ha-token').getAttribute('aria-invalid'), 'true')
+  assert.equal($(dialog, '#url-error').hidden, true)
+  assert.equal($(dialog, '#url-hint').hidden, true)
+  assert.equal($(dialog, '#conn-error').style.display, 'none')
   assert.equal($(dialog, '#conn-btn').disabled, false)
   assert.equal($(dialog, '#ha-token').value, 'bad', 'the token is kept so it can be corrected')
+
+  setValue($(dialog, '#ha-token'), 'better')
+  assert.equal($(dialog, '#token-error').hidden, true, 'editing the token hides its error')
+  assert.equal($(dialog, '#ha-token').getAttribute('aria-invalid'), 'false')
+})
+
+test('an address that does not answer is reported under the server URL with the https and port hint', async (t) => {
+  const ws = connectedHa(t, { auth: 'silent' })
+  t.after(async () => { store.disconnect(); await settle() })
+  const dialog = mount(ConnectionDialog({}, 'http://homeassistant.local:8123', ''))
+  t.after(() => dialog._cleanup())
+  assert.equal($(dialog, '#url-hint').hidden, true, 'the address hint only appears after a failure')
+  assert.equal(text($(dialog, '#token-hint')), tr('connection.token_hint'))
+
+  setValue($(dialog, '#ha-url'), 'http://homeassistant.local:8123')
+  setValue($(dialog, '#ha-token'), 'secret')
+  $(dialog, '#conn-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await settle()
+  ws.last.close()
+  await settle()
+  assert.equal(store.error, 'Connection to Home Assistant closed')
+  assert.equal($(dialog, '#url-error').textContent, 'Could not find Home Assistant at homeassistant.local:8123. Check the address, or try the IP address.')
+  assert.equal($(dialog, '#url-error').hidden, false)
+  assert.equal($(dialog, '#url-hint').hidden, false)
+  assert.equal($(dialog, '#ha-url').getAttribute('aria-invalid'), 'true')
+  assert.equal($(dialog, '#conn-error').style.display, 'none', 'not next to the Connect button')
+
+  setValue($(dialog, '#ha-url'), 'http://192.168.1.10:8123')
+  assert.equal($(dialog, '#url-error').hidden, true, 'editing the address hides the error and the hint')
+  assert.equal($(dialog, '#url-hint').hidden, true)
+})
+
+test('the browser error Failed to fetch is shown as a readable address error, and a bad address is caught first', async (t) => {
+  const dialog = mount(ConnectionDialog({ serverUrl: 'https://ha.example:8123' }, '', 'Failed to fetch'))
+  t.after(() => dialog._cleanup())
+  assert.equal($(dialog, '#url-error').textContent, tr('connection.unreachable', { host: 'ha.example:8123' }))
+  assert.doesNotMatch(dialog.textContent, /Failed to fetch/)
+
+  setValue($(dialog, '#ha-url'), 'not an address')
+  click($(dialog, '#ha-login'))
+  assert.equal($(dialog, '#url-error').textContent, tr('connection.invalid_url'))
+  assert.equal(document.activeElement, $(dialog, '#ha-url'))
+})
+
+test('an automatic connection from the configuration shows the readable error and the address hint', async (t) => {
+  serveConfig(t, { serverUrl: 'http://homeassistant.local:8123', accessToken: 'token' })
+  const ws = connectedHa(t, { auth: 'silent' })
+  const app = mount(App())
+  t.after(async () => { app._cleanup(); store.disconnect(); await settle() })
+  await settle(8)
+  ws.last.close()
+  await settle(8)
+  assert.equal(text($(app, '.connection-dialog [role=status]')), tr('connection.unreachable', { host: 'homeassistant.local:8123' }))
+  assert.equal(text($(app, '.connection-dialog .hint')), tr('connection.url_hint'))
 })
 
 test('without a configuration the app asks for a connection', async (t) => {
@@ -143,7 +202,12 @@ test('the connection dot is green or red and its tooltip shows the last update',
   const tooltip = $(status, '.connection-tooltip')
   assert.equal(status.classList.contains('offline'), false)
   assert.equal(dot.getAttribute('aria-label'), tr('app.online'))
+  assert.equal($(dot, '.connection-label').textContent, tr('app.status_online'), 'the pill says Connected')
   assert.equal(tooltip.hidden, true)
+  assert.deepEqual([...$(app, '.header-left').children].map((child) => child.className), ['header-back', 'header-title'])
+  assert.deepEqual([...$(app, '.header-right').children].map((child) => child.className), ['header-date', 'connection-status'],
+    'the date comes before the connection pill')
+  assert.equal($(app, '.app-header').children[1].className, 'header-time', 'the clock is in the middle')
 
   click(dot)
   assert.equal(tooltip.hidden, false)
@@ -162,6 +226,7 @@ test('the connection dot is green or red and its tooltip shows the last update',
   await settle()
   assert.equal(status.classList.contains('offline'), true, 'the dot turns red while reconnecting')
   assert.equal(dot.getAttribute('aria-label'), tr('app.reconnecting'))
+  assert.equal($(dot, '.connection-label').textContent, tr('app.status_offline'))
 })
 
 test('the tooltip closes by itself after five seconds', async (t) => {
@@ -189,7 +254,7 @@ test('the header date has no year and Norwegian uses a 24-hour clock', async (t)
   assert.equal(date, now.toLocaleDateString('nb-NO', { weekday: 'long', month: 'long', day: 'numeric' }))
   assert.ok(!date.includes(String(now.getFullYear())), 'no year in the date')
   assert.match($(app, '.header-time').textContent, /^([01]\d|2[0-3]):[0-5]\d$/)
-  assert.equal($(app, '.header-title').textContent, 'Hjem')
+  assert.equal($(app, '.header-title').textContent, 'Hjemme')
 
   store.language = 'english'
   await settle()
@@ -242,36 +307,43 @@ test('language and unit buttons update the store and show the active choice', as
   assert.equal($(page, '.settings-nav').getAttribute('aria-label'), tr('settings.sections'))
 })
 
-test('wall panel settings accept 24-hour times and show Save only while edited', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('wall panel settings are saved at once and accept only 24-hour times', async (t) => {
   t.after(async () => { store.setWallPanel({ nightDimming: false, nightStart: '22:00', nightEnd: '07:00', homeAfter: 0 }); await settle() })
+  store.setWallPanel({ nightDimming: false, nightStart: '22:00', nightEnd: '07:00', homeAfter: 3 })
   const page = settingsPage(t, 'wall')
   const form = $(page, '.wall-settings')
-  const save = $(form, '.settings-save')
-  assert.equal(save.hidden, true, 'nothing to save yet')
+  const toggle = $(form, '.settings-switch')
+  const error = $(form, '.wall-time-error')
+  assert.equal($(page, '.settings-save'), null, 'there is no Save button')
   assert.equal(form.elements.nightStart.type, 'text', 'not a locale-dependent time picker')
-  assert.equal(form.elements.nightStart.disabled, !store.wallPanel.nightDimming)
+  assert.equal(toggle.getAttribute('role'), 'switch')
+  assert.equal(toggle.getAttribute('aria-checked'), 'false')
+  assert.equal(form.elements.nightStart.disabled, true, 'the times wait for night dimming')
 
-  form.elements.nightDimming.checked = true
-  form.elements.nightDimming.dispatchEvent(new Event('change', { bubbles: true }))
+  click(toggle)
+  assert.equal(toggle.getAttribute('aria-checked'), 'true')
+  assert.equal(store.wallPanel.nightDimming, true, 'saved at once')
   assert.equal(form.elements.nightStart.disabled, false)
-  setValue(form.elements.nightStart, '21:30')
-  setValue(form.elements.nightEnd, '6:45')
-  setValue(form.elements.homeAfter, '15')
-  assert.equal(save.hidden, false, 'Save appears after a change')
-  assert.equal(page._canAutoReturn(), false, 'unsaved wall panel changes block auto-return')
 
-  assert.equal(form.elements.nightEnd.checkValidity(), true)
   setValue(form.elements.nightStart, '24:00')
-  assert.equal(form.elements.nightStart.checkValidity(), false)
-  setValue(form.elements.nightStart, '21:30')
+  assert.equal(page._canAutoReturn(), false, 'a time being typed blocks auto-return')
+  setValue(form.elements.nightStart, '24:00', 'change')
+  assert.equal(form.elements.nightStart.getAttribute('aria-invalid'), 'true')
+  assert.equal(error.hidden, false)
+  assert.equal(store.wallPanel.nightStart, '22:00', 'an invalid time is not saved')
+  assert.equal(page._canAutoReturn(), false)
 
-  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-  assert.deepEqual(store.wallPanel, { nightDimming: true, nightStart: '21:30', nightEnd: '06:45', homeAfter: 15 })
-  assert.equal(store.toast, tr('wall.saved'))
-  assert.equal(save.hidden, true)
+  setValue(form.elements.nightStart, '21:30', 'change')
+  setValue(form.elements.nightEnd, '6:45', 'change')
+  assert.equal(form.elements.nightEnd.value, '06:45', 'short times are padded')
+  assert.equal(error.hidden, true)
   assert.equal(page._canAutoReturn(), true)
-  t.mock.timers.reset()
+
+  const choices = () => $$(page, '[data-home-after]').map((btn) => `${text(btn)}${btn.classList.contains('active') ? '*' : ''}`)
+  assert.deepEqual(choices(), [tr('wall.never'), '1 min', '3 min*', '5 min', '10 min', '30 min'], 'a saved value outside the choices is kept')
+  click($(page, '[data-home-after="10"]'))
+  assert.deepEqual(store.wallPanel, { nightDimming: true, nightStart: '21:30', nightEnd: '06:45', homeAfter: 10 })
+  assert.equal($(page, '[data-home-after="10"]').getAttribute('aria-pressed'), 'true')
 })
 
 function keepPlacesAndRooms(t) {
@@ -286,6 +358,7 @@ test('weather places are listed, removed with undo, and added with the location 
   const names = () => $$(page, '.loc-list-name').map((item) => item.firstChild.textContent.trim())
   assert.deepEqual(names(), ['Oslo <hjem>', 'Bergen', 'Tromsø'])
   assert.equal(text($(page, '.loc-home-badge')), tr('settings.home_badge'))
+  assert.equal(text($(page, '.loc-list-coords')), '59.91° N, 10.75° E', 'coordinates with compass directions')
   assert.equal($$(page, '.loc-delete-btn[data-index]').length, 2, 'the home place cannot be deleted')
 
   click($$(page, '.loc-delete-btn[data-index]')[0])
@@ -308,7 +381,7 @@ test('rooms show their device count without position fields and are removed with
   store.applySettings({ rooms: [{ name: 'Stue', entityIds: { 'light.stue': { x: 10, y: 20 }, 'light.tak': {} } }, { name: 'Bad', entityIds: { 'light.bad': {} } }, { name: 'Bod', entityIds: {} }] })
   const page = settingsPage(t, 'rooms')
   assert.deepEqual($$(page, '.room-item').map((row) => `${text($(row, '.loc-list-name'))} – ${text($(row, '.loc-list-coords'))}`),
-    ['Stue – 2 devices', 'Bad – 1 device', 'Bod – 0 devices'])
+    ['Stue – 2 devices', 'Bad – 1 device', `Bod – ${tr('settings.no_devices')}`])
   assert.equal($(page, 'input'), null, 'positions are edited on the floor plan, not here')
   assert.equal(text($$(page, '.settings-note').at(-1)), tr('settings.rooms_hint'))
   assert.equal($$(page, '[data-room-index]')[1].getAttribute('aria-label'), tr('settings.delete_room', { name: 'Bad' }))
@@ -328,11 +401,43 @@ test('rooms show their device count without position fields and are removed with
   assert.equal(text($(page, '.settings-note')), tr('settings.no_rooms'))
 })
 
+test('rooms can be moved up and down, keeping their devices and the focus', async (t) => {
+  keepPlacesAndRooms(t)
+  store.applySettings({ rooms: [{ name: 'Stue', entityIds: { 'light.stue': { x: 10, y: 20 } } }, { name: 'Bad', entityIds: {} }, { name: 'Bod', entityIds: {} }] })
+  const page = settingsPage(t, 'rooms')
+  const order = () => store.rooms.map(({ name }) => name)
+  const shown = () => $$(page, '.room-item .loc-list-name').map(text)
+  const move = (index, direction) => $(page, `[data-room-move="${direction}"][data-index="${index}"]`)
+
+  assert.equal(move(0, -1).disabled, true, 'the first room cannot move up')
+  assert.equal(move(2, 1).disabled, true, 'the last room cannot move down')
+  assert.equal(move(1, -1).getAttribute('aria-label'), tr('settings.move_up', { name: 'Bad' }))
+  assert.equal(move(1, 1).getAttribute('aria-label'), tr('settings.move_down', { name: 'Bad' }))
+
+  click(move(0, 1))
+  assert.deepEqual(order(), ['Bad', 'Stue', 'Bod'])
+  assert.deepEqual(shown(), ['Bad', 'Stue', 'Bod'])
+  assert.equal(document.activeElement, move(1, 1), 'the focus follows the room')
+  click(move(1, 1))
+  assert.deepEqual(order(), ['Bad', 'Bod', 'Stue'])
+  assert.equal(document.activeElement, move(2, -1), 'at the end the focus moves to the other arrow')
+  assert.deepEqual(store.rooms[2].entityIds, { 'light.stue': { x: 10, y: 20 } }, 'devices and positions move with the room')
+
+  click(move(1, -1))
+  assert.deepEqual(order(), ['Bod', 'Bad', 'Stue'])
+  click(move(0, -1))
+  assert.deepEqual(order(), ['Bod', 'Bad', 'Stue'], 'a disabled arrow does nothing')
+  await settle()
+  assert.deepEqual(shown(), ['Bod', 'Bad', 'Stue'])
+  assert.deepEqual(JSON.parse(localStorage.getItem('hapanel_settings')).rooms.map(({ name }) => name), ['Bod', 'Bad', 'Stue'], 'the order is saved')
+})
+
 test('the connection section shows the server and status and can disconnect', async (t) => {
   const page = settingsPage(t, 'connection')
   assert.equal(text($(page, '.conn-status')), tr('settings.offline'))
   assert.ok($(page, '.conn-status').classList.contains('offline'))
   assert.equal(text($(page, '.conn-last')), tr('settings.never'))
+  assert.equal($(page, '#ha-browser-login').hidden, false, 'browser login is offered while not connected')
 
   connectedHa(t)
   t.after(async () => { store.disconnect(); await settle() })
@@ -341,6 +446,7 @@ test('the connection section shows the server and status and can disconnect', as
   assert.equal(text($(page, '.conn-server')), 'https://ha.example:8123')
   assert.equal(text($(page, '.conn-status')), tr('settings.online'))
   assert.notEqual(text($(page, '.conn-last')), tr('settings.never'))
+  assert.equal($(page, '#ha-browser-login').hidden, true, 'and hidden once connected')
 
   let asked = 0
   page.addEventListener('hapanel:disconnect', () => { asked += 1 })
@@ -484,11 +590,18 @@ test('checking for updates and installing one runs the Home Assistant update com
   t.after(() => fresh._cleanup())
   click($(fresh, '#update-check-btn'))
   await settle()
-  assert.equal($(fresh, '#update-msg').textContent, tr('update.latest', { version: '1.0.2' }))
+  assert.equal($(fresh, '#update-msg').textContent, `${tr('update.latest', { version: '1.0.2' })} ${tr('update.running_other', { running: 'dev', installed: '1.0.2' })}`,
+    'an older copy in this page is pointed out')
+  assert.ok(!$(fresh, '#update-msg').classList.contains('ok'))
+  globalThis.__APP_RELEASE__ = '1.0.2'
+  t.after(() => { delete globalThis.__APP_RELEASE__ })
+  click($(fresh, '#update-check-btn'))
+  await settle()
+  assert.equal($(fresh, '#update-msg').textContent, tr('update.latest', { version: '1.0.2' }), 'the same version needs no note')
   assert.equal($(fresh, '#update-install-btn').hidden, true)
   click($(fresh, '#refresh-btn'))
   assert.equal(manualReloads, 1, 'Reload panel reloads at once')
-  assert.equal(text($(fresh, '#refresh-btn')), tr('settings.reload_app'))
+  assert.equal(text($(fresh, '#refresh-btn')), tr('settings.reload'))
 })
 
 test('update errors are shown, including when the update commands are not set up', async (t) => {
