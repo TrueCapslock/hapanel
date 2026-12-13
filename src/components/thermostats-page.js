@@ -38,7 +38,7 @@ function ThermostatControl(entity) {
       <div class="hvac-dial-wrap">
         <div class="hvac-ring"></div>
         <span class="hvac-indicator"></span>
-        <button class="hvac-dial" type="button" aria-label="Set temperature">
+        <button class="hvac-dial" type="button" aria-label="${t('hvac.set_temperature')}">
           <div class="hvac-dial-center">
             <div class="hvac-set-temp">
               <span>${temperatureLabel(tempVal)}</span>
@@ -103,20 +103,30 @@ function ThermostatControl(entity) {
   }
 
   requestAnimationFrame(() => updateIndicator(tempVal))
+  let ro = null
   if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => updateIndicator(pendingTemp))
+    ro = new ResizeObserver(() => updateIndicator(pendingTemp))
     ro.observe(dialWrap)
-    card._cleanup = () => ro.disconnect()
   }
 
   function commitTemp() {
     store.callService('climate', 'set_temperature', { temperature: pendingTemp }, entity.entity_id)
   }
 
+  let counted = false // whether this drag is included in window._hvacDragCount
+
   function onPointerMove(event) {
-    if (!dragging) window._hvacDragCount = (window._hvacDragCount || 0) + 1
+    if (!counted) window._hvacDragCount = (window._hvacDragCount || 0) + 1
+    counted = true
     dragging = true
     setVisual(tempFromPointer(event))
+  }
+
+  function stopListening() {
+    if (counted) window._hvacDragCount = Math.max(0, (window._hvacDragCount || 0) - 1)
+    counted = false
+    document.removeEventListener('pointermove', onPointerMove)
+    document.removeEventListener('pointerup', onPointerUp)
   }
 
   function onPointerUp(event) {
@@ -124,9 +134,14 @@ function ThermostatControl(entity) {
       setVisual(tempFromPointer(event))
       commitTemp()
     }
-    window._hvacDragCount = Math.max(0, (window._hvacDragCount || 0) - 1)
-    document.removeEventListener('pointermove', onPointerMove)
-    document.removeEventListener('pointerup', onPointerUp)
+    stopListening()
+  }
+
+  // Also called when the page re-renders or closes, possibly in the middle of a drag.
+  card._cleanup = () => {
+    ro?.disconnect()
+    stopListening()
+    dragging = false
   }
 
   dial.addEventListener('pointerdown', () => {
@@ -136,8 +151,20 @@ function ThermostatControl(entity) {
   })
 
   dial.addEventListener('click', (event) => {
-    if (dragging) return
+    // Enter/Space give a click without a pointer position (detail 0); the arrow keys adjust instead.
+    if (dragging || event.detail === 0) return
     setVisual(tempFromPointer(event))
+    commitTemp()
+  })
+
+  dial.addEventListener('keydown', (event) => {
+    const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key]
+    if (!direction) return
+    event.preventDefault()
+    const step = a.target_temp_step || 0.5
+    const next = Math.round((pendingTemp + direction * step) * 1000) / 1000
+    if (Math.max(minT, Math.min(maxT, next)) === pendingTemp) return
+    setVisual(next)
     commitTemp()
   })
 
@@ -171,12 +198,17 @@ export function ThermostatsPage() {
     })
   }
 
+  function cleanupControls() {
+    el.querySelectorAll('.hvac-control').forEach((card) => card._cleanup?.())
+  }
+
   function render() {
     lastSignature = climateSignature()
     if (_hvacView === 'blueprint' && blueprint && el.contains(blueprint)) {
       blueprint.refresh()
       return
     }
+    cleanupControls()
     const climates = store.getEntitiesByDomain('climate')
     const selected = climates.find((entity) => entity.entity_id === store.selectedClimateId) || climates[0]
 
@@ -283,6 +315,7 @@ export function ThermostatsPage() {
 
   el._cleanup = () => {
     scheduleEditor?.cleanup?.()
+    cleanupControls()
     unsub()
   }
   el._canAutoReturn = () => {

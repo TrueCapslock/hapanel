@@ -220,6 +220,7 @@ button { touch-action: manipulation; cursor: pointer }
 .hero-icon { margin-top: 42px; width: min(540px, 60vw); height: 430px; color: #fff; display: flex; align-items: center; justify-content: center }
 .hero-icon .material-symbols-rounded { font-size: clamp(280px, 34vw, 450px) }
 .hero-temp { margin-top: 18px; font-size: clamp(180px, 18vw, 260px); line-height: .9; font-weight: 800; letter-spacing: -6px }
+.hero-error { position: relative; z-index: 1; margin: 18px 0 0; padding: 8px 14px; border-radius: 12px; background: rgba(224, 72, 62, .22); color: #ffd2d2; font-size: 18px; font-weight: 600 }
 .hero-dots { display: flex; gap: 40px; margin-top: 66px }
 .hero-dots span { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.45) }
 .hero-dots span.active { background: #fff }
@@ -675,6 +676,8 @@ button { touch-action: manipulation; cursor: pointer }
   font-size: 26px; font-weight: 700; cursor: pointer;
 }
 .settings-action-btn:hover { background: linear-gradient(#43bbe1, #248cc1); color: #fff }
+.settings-action-btn:disabled { opacity: .55; cursor: default }
+.settings-action-btn[hidden] { display: none }
 .loading-msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #202329; color: var(--muted); font-size: 48px; z-index: 1000 }
 .toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 2000; padding: 24px 48px; border-radius: 12px; background: #c9544d; color: #fff; font-size: 30px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; transition: opacity .25s; pointer-events: none }
 .toast.visible { opacity: 1 }

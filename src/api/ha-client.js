@@ -153,9 +153,12 @@ export class HAClient {
     return this.request({ type: 'get_config' })
   }
 
-  callService(domain, service, data, target) {
+  callService(domain, service, data, target, { returnResponse = false } = {}) {
     if (!this.connected) throw new Error('Home Assistant is disconnected')
-    return this.request({ type: 'call_service', domain, service, service_data: data, target })
+    return this.request({
+      type: 'call_service', domain, service, service_data: data, target,
+      ...(returnResponse ? { return_response: true } : {}),
+    })
   }
 
   getAreaRegistry() {

@@ -62,6 +62,46 @@ I dev-modus går lagring av ukeplaner via en lokal proxy i Vite (`scripts/vite-a
 - Brukernavn og passord til sharen kan settes med miljøvariablene `HAPANEL_DEPLOY_USERNAME` og `HAPANEL_DEPLOY_PASSWORD`.
 - Filnavnene i `dist/assets` får byggenummer, så en hard refresh er nok til å laste ny versjon. Gamle filer blir liggende i `htdocs/assets` og kan ryddes manuelt.
 
+## Oppdatering fra GitHub
+
+Panelet kan oppdatere seg selv til siste GitHub-release med knappen **Se etter oppdatering** under Innstillinger. Home Assistant gjør jobben med skriptet `scripts/ha/hapanel_update.py`. GitHub-tokenet ligger bare i Home Assistant og sendes aldri til panelet.
+
+### Lage en release
+
+1. Øk `version` i `package.json`, for eksempel til `1.0.2`, og commit.
+2. Lag og push en tag med samme nummer:
+
+   ```sh
+   git tag v1.0.2
+   git push origin v1.0.2
+   ```
+
+GitHub Actions (`.github/workflows/release.yml`) kjører lint, tester og bygg, og publiserer så releasen med `hapanel-dist.tar.gz`. Er taggen ulik versjonen i `package.json`, stopper flyten.
+
+### Oppsett i Home Assistant (én gang)
+
+1. Lag et *fine-grained personal access token* på GitHub med tilgang **kun** til `TrueCapslock/hapanel` og rettigheten **Contents: Read-only**.
+2. Legg tokenet i `/config/secrets.yaml`:
+
+   ```yaml
+   hapanel_github_token: "github_pat_..."
+   ```
+
+3. Kopier `scripts/ha/hapanel_update.py` til `/config/scripts/hapanel_update.py`.
+4. Legg til i `configuration.yaml`:
+
+   ```yaml
+   shell_command:
+     hapanel_check: python3 /config/scripts/hapanel_update.py check
+     hapanel_update: python3 /config/scripts/hapanel_update.py update
+   ```
+
+5. Start Home Assistant på nytt.
+
+Skriptet installerer til `/share/htdocs`. Det kopierer de nye filene først og `index.html` til slutt, så panelet aldri peker på filer som mangler. Filene fra forrige bygg beholdes, mens eldre bygg i `assets/` fjernes. Filer som ikke er med i releasen, som `hapanel.config.json`, blir ikke rørt. Går noe galt, står den installerte versjonen urørt, og feilen vises i panelet.
+
+Brukeren panelet er logget inn med, må kunne kalle tjenester i Home Assistant.
+
 ## Prosjektstruktur
 
 ```text
@@ -74,6 +114,6 @@ src/
   components/         Sidene og UI-komponentene
   styles/main.css     All styling
 public/               Ikoner, manifest, service worker og plantegning
-scripts/              Deploy-skript og Vite-proxy for ukeplaner
+scripts/              Deploy-skript, Vite-proxy for ukeplaner og oppdateringsskript for HA (scripts/ha)
 test/                 Regresjonstester
 ```

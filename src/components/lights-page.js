@@ -54,8 +54,9 @@ function groupByRoom(lights) {
 function LightControl(entity, roomTitle) {
   const card = document.createElement('div')
   const isOn = entity.state === 'on'
-  const bri = entity.attributes?.brightness || 0
-  const pct = isOn ? Math.round((bri / 255) * 100) || 100 : 0
+  const bri = entity.attributes?.brightness
+  // A light that is on shows at least 1 %; one that reports no brightness counts as full.
+  const pct = !isOn ? 0 : bri == null ? 100 : Math.max(1, Math.min(100, Math.round((bri / 255) * 100)))
   const name = entity.attributes?.friendly_name || entity.entity_id.split('.')[1]
   const modes = entity.attributes?.supported_color_modes
   const canDim = isOn ? (entity.attributes?.brightness != null) : (modes && modes.length > 0 && !modes.includes('onoff'))
@@ -103,6 +104,7 @@ function LightControl(entity, roomTitle) {
   const pctEl = card.querySelector('.lc-pct')
   const indicator = card.querySelector('.lc-indicator')
   let dragging = false
+  let counted = false // whether this drag is included in window._lightsDragCount
   let pendingPct = pct
 
   function updateIndicator(pctVal) {
@@ -121,10 +123,10 @@ function LightControl(entity, roomTitle) {
   }
 
   requestAnimationFrame(() => updateIndicator(pct))
+  let ro = null
   if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => updateIndicator(pendingPct))
+    ro = new ResizeObserver(() => updateIndicator(pendingPct))
     ro.observe(dialWrap)
-    card._cleanup = () => ro.disconnect()
   }
 
   function pctFromPointer(event) {
@@ -142,9 +144,17 @@ function LightControl(entity, roomTitle) {
   }
 
   function onPointerMove(event) {
-    if (!dragging) window._lightsDragCount = (window._lightsDragCount || 0) + 1
+    if (!counted) window._lightsDragCount = (window._lightsDragCount || 0) + 1
+    counted = true
     dragging = true
     setVisual(pctFromPointer(event))
+  }
+
+  function stopListening() {
+    if (counted) window._lightsDragCount = Math.max(0, (window._lightsDragCount || 0) - 1)
+    counted = false
+    document.removeEventListener('pointermove', onPointerMove)
+    document.removeEventListener('pointerup', onPointerUp)
   }
 
   function onPointerUp(event) {
@@ -152,9 +162,14 @@ function LightControl(entity, roomTitle) {
       setVisual(pctFromPointer(event))
       commitBrightness()
     }
-    window._lightsDragCount = Math.max(0, (window._lightsDragCount || 0) - 1)
-    document.removeEventListener('pointermove', onPointerMove)
-    document.removeEventListener('pointerup', onPointerUp)
+    stopListening()
+  }
+
+  // Also called when the page re-renders or closes, possibly in the middle of a drag.
+  card._cleanup = () => {
+    ro?.disconnect()
+    stopListening()
+    dragging = false
   }
 
   dial.addEventListener('pointerdown', () => {
@@ -387,7 +402,7 @@ export function LightsPage() {
         const nav = document.createElement('div')
         nav.className = 'lc-nav'
         nav.innerHTML = `
-          <button class="lc-nav-btn lc-nav-prev" type="button" data-dir="prev" aria-label="Previous light">‹</button>
+          <button class="lc-nav-btn lc-nav-prev" type="button" data-dir="prev" aria-label="${t('light.previous')}">‹</button>
           <div class="lc-nav-dots">
             ${currentLights.map((_, i) => `<span class="${i === _selectedIndex ? 'active' : ''}"></span>`).join('')}
           </div>
@@ -479,6 +494,7 @@ export function LightsPage() {
 
   el._cleanup = () => {
     scheduleEditor?.cleanup?.()
+    el.querySelectorAll('.light-card').forEach((card) => card._cleanup?.())
     el.removeEventListener('pointerdown', onPointerDown)
     el.removeEventListener('pointermove', onPointerMove)
     el.removeEventListener('pointerup', onPointerUp)

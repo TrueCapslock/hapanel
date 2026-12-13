@@ -417,6 +417,36 @@ export const store = {
     return JSON.stringify(settingsData(), null, 2)
   },
 
+  // Runs scripts/ha/hapanel_update.py on Home Assistant through shell_command.hapanel_<action>.
+  // The script always prints one JSON object: { ok, ... } or { ok: false, error }.
+  async runUpdateCommand(action) {
+    if (!state.client?.connected) throw new Error(t('app.command_offline'))
+    let result
+    try {
+      result = await state.client.callService('shell_command', `hapanel_${action}`, {}, undefined, { returnResponse: true })
+    } catch (err) {
+      if (/not found/i.test(err.message)) throw Object.assign(new Error(t('update.not_configured')), { code: 'not_configured' })
+      throw err
+    }
+    const { stdout = '', stderr = '' } = result?.response || {}
+    let answer
+    try {
+      answer = JSON.parse(stdout.trim().split('\n').at(-1))
+    } catch {
+      throw new Error(stderr.trim() || t('update.bad_answer'))
+    }
+    if (!answer?.ok) throw new Error(answer?.error || t('update.bad_answer'))
+    return answer
+  },
+
+  checkForUpdate() {
+    return this.runUpdateCommand('check')
+  },
+
+  installUpdate() {
+    return this.runUpdateCommand('update')
+  },
+
   async exportToServer() {
     if (!state.client) throw new Error('Not connected')
     await state.client.request({ type: 'frontend/set_user_data', key: 'hapanel_settings', value: settingsData() })

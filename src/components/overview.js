@@ -166,9 +166,9 @@ function LocationPicker() {
   async function doSearch(q) {
     if (q.length < 2) { resultsEl.innerHTML = ''; return }
     errorEl.style.display = 'none'
-    resultsEl.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:16px">Searching\u2026</div>'
+    resultsEl.innerHTML = `<div style="padding:12px;color:var(--muted);font-size:16px">${t('weather.searching')}</div>`
     try {
-      const params = `q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=en`
+      const params = `q=${encodeURIComponent(q)}&format=json&limit=5&accept-language=${locale().slice(0, 2)}`
       const urls = [
         `https://nominatim.openstreetmap.org/search?${params}`,
         `https://nominatim.openstreetmap.org/search.php?${params}`,
@@ -185,9 +185,9 @@ function LocationPicker() {
           lastError = err
         }
       }
-      if (!data) throw lastError || new Error('Search failed')
+      if (!data) throw lastError || new Error(t('weather.search_failed'))
       if (!data.length) {
-        resultsEl.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:16px">No results</div>'
+        resultsEl.innerHTML = `<div style="padding:12px;color:var(--muted);font-size:16px">${t('weather.no_results')}</div>`
         return
       }
       resultsEl.innerHTML = data.map((place) => `
@@ -206,7 +206,7 @@ function LocationPicker() {
         })
       })
     } catch (err) {
-      errorEl.textContent = err.message || 'Search failed'
+      errorEl.textContent = err.message || t('weather.search_failed')
       errorEl.style.display = 'block'
       resultsEl.innerHTML = ''
     }
@@ -223,7 +223,10 @@ function LocationPicker() {
     doSearch(input.value.trim())
   })
 
-  overlay.querySelector('#loc-cancel').addEventListener('click', () => overlay.remove())
+  overlay.querySelector('#loc-cancel').addEventListener('click', () => {
+    clearTimeout(searchTimer)
+    overlay.remove()
+  })
 
   requestAnimationFrame(() => input.focus())
 
@@ -245,11 +248,13 @@ export function Overview() {
       forecast: getWeatherData(active),
       activeIndex: store.activeWeatherIndex,
       hasWeather: active?.weather ? true : false,
+      loading: !!active?.loading,
       error: active?.error,
       locations: locs.map((loc) => ({
         name: loc.name,
         temp: loc.weather?.temperature,
         condition: loc.weather?.condition,
+        failed: !!loc.error && !loc.loading,
       })),
     })
   }
@@ -343,8 +348,8 @@ export function Overview() {
         <div class="weather-layout">
           <section class="forecast-panel">
             <div class="weather-tabs">
-              <button class="weather-tab active" type="button" data-period="today">${t('weather.today')}</button>
-              <button class="weather-tab" type="button" data-period="week">${t('weather.week')}</button>
+              <button class="weather-tab${period === 'today' ? ' active' : ''}" type="button" data-period="today">${t('weather.today')}</button>
+              <button class="weather-tab${period === 'week' ? ' active' : ''}" type="button" data-period="week">${t('weather.week')}</button>
             </div>
             <div class="skeleton-list">
               ${[1,2,3,4,5].map(() => `<div class="skeleton-row"><span class="skeleton skeleton-text"></span><span class="skeleton skeleton-text"></span><span class="skeleton skeleton-text-short"></span><span class="skeleton skeleton-icon"></span></div>`).join('')}
@@ -352,7 +357,7 @@ export function Overview() {
           </section>
           <section class="weather-hero">
             <button class="weather-add" type="button" aria-label="${t('weather.add')}"><span class="material-symbols-rounded">add</span></button>
-            <button class="weather-refresh${active?.loading ? ' loading' : ''}" type="button" aria-label="Refresh weather"${active?.loading ? ' disabled' : ''}><span class="material-symbols-rounded">refresh</span></button>
+            <button class="weather-refresh${active?.loading ? ' loading' : ''}" type="button" aria-label="${t('weather.refresh')}"${active?.loading ? ' disabled' : ''}><span class="material-symbols-rounded">refresh</span></button>
             <div class="skeleton-hero">
               <div class="skeleton skeleton-title"></div>
               <div class="skeleton skeleton-icon-lg"></div>
@@ -396,7 +401,7 @@ export function Overview() {
         </section>
           <section class="weather-hero${d.isNight ? ' weather-hero--night' : ''}">
             <button class="weather-add" type="button" aria-label="${t('weather.add')}"><span class="material-symbols-rounded">add</span></button>
-            <button class="weather-refresh${active?.loading ? ' loading' : ''}" type="button" aria-label="Refresh weather"${active?.loading ? ' disabled' : ''}><span class="material-symbols-rounded">refresh</span></button>
+            <button class="weather-refresh${active?.loading ? ' loading' : ''}" type="button" aria-label="${t('weather.refresh')}"${active?.loading ? ' disabled' : ''}><span class="material-symbols-rounded">refresh</span></button>
             <div class="hero-carousel" style="--hero-index:${store.activeWeatherIndex}">
             ${locs.map((loc) => {
               const locData = getWeatherData(loc)
@@ -405,6 +410,7 @@ export function Overview() {
                   <h1>${escapeHtml(locData.location)}</h1>
                   <div class="hero-icon">${WeatherIcon(locData.condition)}</div>
                   <div class="hero-temp">${locData.temp == null ? '--' : locData.temp + displayTemperatureUnit()}</div>
+                  ${loc.error && !loc.loading ? `<p class="hero-error" role="alert">${t('weather.load_failed')}</p>` : ''}
                 </div>
               `
             }).join('')}

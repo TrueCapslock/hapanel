@@ -5,6 +5,14 @@ import { t } from '../i18n.js'
 
 let _importError = null
 
+function appRelease() {
+  return typeof __APP_RELEASE__ !== 'undefined' ? __APP_RELEASE__ : 'dev'
+}
+
+function appBuild() {
+  return typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'
+}
+
 function renderWeatherLocations(locs) {
   if (locs.length === 0) {
     return `<p style="color:var(--muted);font-size:22px">${t('weather.no_locations')}</p>`
@@ -62,7 +70,7 @@ function padTime(value) {
   return value.trim().padStart(5, '0')
 }
 
-export function SettingsPage() {
+export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1500 } = {}) {
   const el = document.createElement('div')
   el.className = 'page settings-page'
 
@@ -124,10 +132,15 @@ export function SettingsPage() {
 
           <div class="settings-group">
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-              <span style="color:var(--muted);font-size:20px">Version 1.0.1 (build ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'})</span>
+              <span style="color:var(--muted);font-size:20px">${t('update.version', { version: appRelease(), build: appBuild() })}</span>
               <button class="settings-action-btn" type="button" id="refresh-btn">Refresh App</button>
               <button class="settings-action-btn" type="button" id="ha-browser-login">${t('connection.browser_login')}</button>
             </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px">
+              <button class="settings-action-btn" type="button" id="update-check-btn">${t('update.check')}</button>
+              <button class="settings-action-btn" type="button" id="update-install-btn" hidden></button>
+            </div>
+            <div id="update-msg" role="status" style="font-size:18px;margin-top:12px"></div>
           </div>
         </div>
 
@@ -141,6 +154,7 @@ export function SettingsPage() {
     `
 
     el.querySelector('#refresh-btn')?.addEventListener('click', () => location.reload())
+    setupUpdate()
     const wallForm = el.querySelector('.wall-settings')
     const nightToggle = wallForm.elements.nightDimming
     let wallChanged = false
@@ -268,6 +282,59 @@ export function SettingsPage() {
       } catch (err) {
         serverMsg.style.color = '#ffd2d2'
         serverMsg.textContent = err.message || 'Failed to load from server.'
+      }
+    })
+  }
+
+  function setupUpdate() {
+    const checkBtn = el.querySelector('#update-check-btn')
+    const installBtn = el.querySelector('#update-install-btn')
+    const message = el.querySelector('#update-msg')
+    let latest = null
+
+    function show(text, color = 'var(--muted)') {
+      message.textContent = text
+      message.style.color = color
+    }
+
+    function fail(err) {
+      show(err.code === 'not_configured' ? err.message : t('update.failed', { error: err.message }), '#ffd2d2')
+    }
+
+    checkBtn.addEventListener('click', async () => {
+      checkBtn.disabled = true
+      installBtn.hidden = true
+      show(t('update.checking'))
+      try {
+        const answer = await store.checkForUpdate()
+        latest = answer.latest
+        if (answer.available) {
+          show(t('update.available', { version: answer.latest, installed: answer.installed || '?' }), '#8fda8f')
+          installBtn.textContent = t('update.install', { version: answer.latest })
+          installBtn.hidden = false
+        } else {
+          show(t('update.latest', { version: answer.installed || answer.latest }), '#8fda8f')
+        }
+      } catch (err) {
+        fail(err)
+      } finally {
+        checkBtn.disabled = false
+      }
+    })
+
+    installBtn.addEventListener('click', async () => {
+      checkBtn.disabled = true
+      installBtn.disabled = true
+      show(t('update.installing', { version: latest }))
+      try {
+        const answer = await store.installUpdate()
+        installBtn.hidden = true
+        show(t('update.installed', { version: answer.installed }), '#8fda8f')
+        setTimeout(reload, reloadDelay)
+      } catch (err) {
+        fail(err)
+        checkBtn.disabled = false
+        installBtn.disabled = false
       }
     })
   }
