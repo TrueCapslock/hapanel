@@ -16,6 +16,7 @@ export function ApartmentBlueprint(domain, activate) {
         <label>${t('schedule.device')} <select class="blueprint-device"></select></label>
         <label>${t('blueprint.room')} <select class="blueprint-room"></select></label>
         <button type="button" class="blueprint-center">${t('blueprint.place_center')}</button>
+        <button type="button" class="blueprint-remove">${t('blueprint.remove')}</button>
         <span>${t('blueprint.hint')}</span>
       </div>
     </div>
@@ -30,6 +31,7 @@ export function ApartmentBlueprint(domain, activate) {
   const room = el.querySelector('.blueprint-room')
   const device = el.querySelector('.blueprint-device')
   const center = el.querySelector('.blueprint-center')
+  const remove = el.querySelector('.blueprint-remove')
   const image = el.querySelector('.blueprint-image-wrap')
   const buttons = new Map()
   let editing = false
@@ -43,12 +45,27 @@ export function ApartmentBlueprint(domain, activate) {
     if (items.some(([value]) => value === active)) select.value = active
   }
 
+  // A device that can be placed: shown by Home Assistant and not hidden.
+  function known(id) {
+    return !!id && store.getEntitiesByDomain(domain).some((entity) => entity.entity_id === id)
+  }
+
+  // A device is on the plan when its room entry has a position.
+  function isPlaced(id) {
+    return store.rooms.some((item) => {
+      const point = item.entityIds[id]
+      return point && (point.x != null || point.y != null)
+    })
+  }
+
   function selectDevice(id) {
     device.value = id
     const assigned = store.rooms.findIndex((item) => Object.hasOwn(item.entityIds, id))
     const area = store.rooms.findIndex((item) => item.name === store.getEntityArea(id))
     if (assigned !== -1 || area !== -1) room.value = String(assigned !== -1 ? assigned : area)
     for (const [entityId, marker] of buttons) marker.classList.toggle('selected', editing && entityId === id)
+    center.disabled = !known(id)
+    remove.disabled = !isPlaced(id)
   }
 
   function position(marker, x, y) {
@@ -60,6 +77,14 @@ export function ApartmentBlueprint(domain, activate) {
     if (drag) return
     const entities = store.getEntitiesByDomain(domain)
     const devices = entities.map((entity) => [entity.entity_id, entity.attributes?.friendly_name || entity.entity_id])
+    // Devices still on the plan but gone from Home Assistant (or hidden) can be chosen, so they can be removed.
+    for (const item of store.rooms) {
+      for (const id of Object.keys(item.entityIds)) {
+        if (id.startsWith(domain + '.') && isPlaced(id) && !devices.some(([known]) => known === id)) {
+          devices.push([id, t('blueprint.missing', { id })])
+        }
+      }
+    }
     const rooms = store.rooms.length ? store.rooms.map((item, index) => [String(index), item.name]) : [['0', t('blueprint.title')]]
     if (JSON.stringify(devices) !== deviceOptions) {
       deviceOptions = JSON.stringify(devices)
@@ -69,7 +94,8 @@ export function ApartmentBlueprint(domain, activate) {
       roomOptions = JSON.stringify(rooms)
       setOptions(room, rooms, room.value)
     }
-    center.disabled = !device.value
+    center.disabled = !known(device.value)
+    remove.disabled = !isPlaced(device.value)
     const configured = new Map()
     for (const item of store.rooms) {
       for (const [id, point] of Object.entries(item.entityIds)) {
@@ -95,7 +121,9 @@ export function ApartmentBlueprint(domain, activate) {
         image.append(marker)
         buttons.set(id, marker)
       }
-      marker.disabled = !entity
+      // A missing device can still be selected while editing, to remove it.
+      marker.disabled = !entity && !editing
+      marker.classList.toggle('missing', !entity)
       marker.setAttribute('aria-label', entity?.attributes?.friendly_name || id)
       marker.classList.toggle('on', entity?.state === 'on')
       marker.classList.toggle('selected', editing && id === device.value)
@@ -107,7 +135,7 @@ export function ApartmentBlueprint(domain, activate) {
   }
 
   function place(id, x, y) {
-    if (!id || !store.getEntity(id)) return
+    if (!known(id)) return
     const index = Number(room.value)
     const rooms = store.rooms.map((item) => ({ ...item, entityIds: { ...item.entityIds } }))
     if (!rooms.length) rooms.push({ name: t('blueprint.title'), entityIds: {} })
@@ -118,6 +146,27 @@ export function ApartmentBlueprint(domain, activate) {
     rooms[index].entityIds[id] = { x: clamp(x), y: clamp(y) }
     store.setRooms(rooms)
     refresh()
+  }
+
+  // Takes a device off the plan and out of the Lighting list. Placing it again brings it back.
+  function unplace(id) {
+    if (!isPlaced(id)) return
+    const before = store.rooms
+    const rooms = before.map((item) => {
+      if (!Object.hasOwn(item.entityIds, id)) return item
+      return { ...item, entityIds: { ...item.entityIds, [id]: { hidden: true } } }
+    })
+    store.setRooms(rooms)
+    refresh()
+    selectDevice(id)
+    const name = store.getEntity(id)?.attributes?.friendly_name || id
+    store.showToast(t('blueprint.removed', { name }), 6000, {
+      label: t('settings.undo'),
+      run: () => {
+        store.setRooms(before)
+        refresh()
+      },
+    })
   }
 
   function pointFromEvent(event) {
@@ -137,10 +186,12 @@ export function ApartmentBlueprint(domain, activate) {
     edit.firstElementChild.textContent = editing ? 'check' : 'edit'
     options.hidden = !editing
     el.classList.toggle('editing', editing)
+    refresh()
     selectDevice(device.value)
   })
   device.addEventListener('change', () => selectDevice(device.value))
   center.addEventListener('click', () => place(device.value, 50, 50))
+  remove.addEventListener('click', () => unplace(device.value))
 
   image.addEventListener('click', (event) => {
     if (suppressClick) {
@@ -171,6 +222,7 @@ export function ApartmentBlueprint(domain, activate) {
   })
   image.addEventListener('pointermove', (event) => {
     if (drag?.id !== event.pointerId) return
+    if (!known(drag.marker.dataset.entity)) return // a missing device can be removed, not moved
     if (!drag.point && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return
     const point = pointFromEvent(event)
     drag.point = { x: clamp(point.x + drag.offsetX), y: clamp(point.y + drag.offsetY) }
@@ -192,6 +244,11 @@ export function ApartmentBlueprint(domain, activate) {
   image.addEventListener('lostpointercapture', (event) => finish(event, false))
   image.addEventListener('keydown', (event) => {
     const marker = event.target.closest('.bp-overlay-marker')
+    if (editing && marker && (event.key === 'Delete' || event.key === 'Backspace')) {
+      event.preventDefault()
+      unplace(marker.dataset.entity)
+      return
+    }
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
     const direction = directions[event.key]
     if (!editing || !marker || !direction) return

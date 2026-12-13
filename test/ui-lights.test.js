@@ -93,6 +93,26 @@ test('every light is in a configured room when all have one, so there is no Othe
   assert.deepEqual(roomNames(page), ['Gang'])
 })
 
+test('a light removed from the floor plan is not listed, even under its area or Other lights', async (t) => {
+  store.setRooms([{ name: 'Stue', entityIds: { 'light.tak': {}, 'light.sofa': { hidden: true }, 'light.borte': { hidden: true } } }])
+  assert.deepEqual(store.rooms[0].entityIds['light.sofa'], { hidden: true }, 'the mark is kept when settings are saved')
+  await connect(t, [
+    dimmable('light.tak', 'off', 0, 'Taklampe'),
+    dimmable('light.sofa', 'off', 0, 'Sofalampe'),
+    dimmable('light.borte', 'off', 0, 'Borte'),
+  ], {
+    'config/area_registry/list': [{ area_id: 'stue', name: 'Stue' }],
+    'config/entity_registry/list': [{ entity_id: 'light.sofa', area_id: 'stue' }],
+  })
+  const page = openPage(t)
+  assert.deepEqual(roomNames(page), ['Stue'], 'no Other lights row for hidden lights')
+  assert.deepEqual(slideNames(page), ['Taklampe'])
+
+  store.setRooms([{ name: 'Stue', entityIds: { 'light.tak': {}, 'light.sofa': { x: 20, y: 30 }, 'light.borte': { hidden: true } } }])
+  await settle()
+  assert.deepEqual(slideNames(page), ['Taklampe', 'Sofalampe'], 'placing it again brings it back')
+})
+
 test('choosing a room shows its lights and an empty room shows no control', async (t) => {
   store.setRooms([
     { name: 'Gang', entityIds: { 'light.gang': {} } },
@@ -639,6 +659,59 @@ test('arrow keys nudge the selected marker in edit mode', async (t) => {
   key({ key: 'Enter' })
   assert.deepEqual(store.rooms[0].entityIds['light.a'], { x: 51, y: 45 })
   assert.equal(marker('light.a').style.top, '45%')
+})
+
+test('a device can be removed from the floor plan with undo, and leaves the list', async (t) => {
+  store.setRooms([{ name: 'Stue', entityIds: { 'light.a': { x: 10, y: 10 }, 'light.b': { x: 50, y: 50 }, 'light.c': {} } }])
+  await connect(t, [dimmable('light.a', 'off', 0, 'Lampe A'), dimmable('light.b', 'off', 0, 'Lampe B'), dimmable('light.c', 'off', 0, 'Lampe C')])
+  const { blueprint, edit, device, marker, markers } = openBlueprint(t)
+  const remove = $(blueprint, '.blueprint-remove')
+  click(edit)
+  assert.equal(text(remove), tr('blueprint.remove'))
+
+  click(marker('light.b'))
+  assert.equal(remove.disabled, false)
+  click(remove)
+  assert.deepEqual(store.rooms[0].entityIds, { 'light.a': { x: 10, y: 10 }, 'light.b': { hidden: true }, 'light.c': {} }, 'the position goes and the light is hidden')
+  assert.deepEqual(markers().map((m) => m.dataset.entity), ['light.a'])
+  assert.equal(remove.disabled, true, 'a device that is not on the plan cannot be removed')
+  assert.equal(store.toast, tr('blueprint.removed', { name: 'Lampe B' }))
+  store.toastAction.run()
+  assert.deepEqual(markers().map((m) => m.dataset.entity), ['light.a', 'light.b'], 'undo puts it back')
+  assert.equal(marker('light.b').style.left, '50%')
+
+  device.value = 'light.c'
+  device.dispatchEvent(new Event('change'))
+  assert.equal(remove.disabled, true)
+
+  marker('light.a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+  assert.deepEqual(markers().map((m) => m.dataset.entity), ['light.b'], 'Delete removes the marker with the focus')
+})
+
+test('a device that is gone from Home Assistant can still be chosen and removed while editing', async (t) => {
+  store.setRooms([{ name: 'Stue', entityIds: { 'light.a': { x: 10, y: 10 }, 'light.borte': { x: 30, y: 40 } } }])
+  await connect(t, [dimmable('light.a', 'off', 0, 'Lampe A')])
+  const { blueprint, image, edit, device, marker, markers } = openBlueprint(t)
+  assert.equal(marker('light.borte').disabled, true, 'outside edit mode it cannot be pressed')
+  assert.ok(marker('light.borte').classList.contains('missing'))
+
+  click(edit)
+  assert.equal(marker('light.borte').disabled, false)
+  assert.deepEqual([...device.options].map((o) => o.textContent), ['Lampe A', tr('blueprint.missing', { id: 'light.borte' })])
+  click(marker('light.borte'))
+  assert.equal(device.value, 'light.borte')
+  assert.equal($(blueprint, '.blueprint-center').disabled, true, 'it cannot be placed again')
+
+  const pointer = (type, x, y) => image.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y }))
+  marker('light.borte').setPointerCapture = () => {}
+  marker('light.borte').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, button: 0, clientX: 120, clientY: 80 }))
+  pointer('pointermove', 300, 150)
+  pointer('pointerup', 300, 150)
+  assert.deepEqual(store.rooms[0].entityIds['light.borte'], { x: 30, y: 40 }, 'nor moved')
+
+  click($(blueprint, '.blueprint-remove'))
+  assert.deepEqual(markers().map((m) => m.dataset.entity), ['light.a'])
+  assert.deepEqual([...device.options].map((o) => o.value), ['light.a'], 'once removed it leaves the device list')
 })
 
 test('without rooms the floor plan offers itself as a room and placing creates it', async (t) => {

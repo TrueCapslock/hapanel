@@ -479,6 +479,32 @@ function drag(handle, from, to, { release = 'pointerup' } = {}) {
   pointer(release, to)
 }
 
+test('hidden devices are edited under Rooms and saved when the field is left', async (t) => {
+  t.after(async () => {
+    store.setExcludedEntities(['browser_mod_*'])
+    store.disconnect() // clears the entities and the time of the last device update
+    await settle()
+  })
+  store.updateEntity('light.stue', { entity_id: 'light.stue', state: 'on' })
+  store.updateEntity('light.browser_mod_x', { entity_id: 'light.browser_mod_x', state: 'on' })
+  const page = settingsPage(t, 'rooms')
+  const field = $(page, '#excluded-entities')
+  assert.equal(field.value, 'browser_mod_*')
+  assert.equal(text($(page, '.excluded-count')), tr('settings.excluded_count', { count: 1 }))
+  assert.equal($(page, 'label[for="excluded-entities"]').textContent.trim(), tr('settings.excluded_hint'), 'the field has a label')
+
+  setValue(field, 'browser_mod_*\n Light.Stue \n')
+  assert.equal(page._canAutoReturn(), false, 'typing blocks auto-return')
+  assert.deepEqual(store.excludedEntities, ['browser_mod_*'], 'nothing is saved while typing')
+  setValue(field, field.value, 'change')
+  assert.deepEqual(store.excludedEntities, ['browser_mod_*', 'light.stue'])
+  assert.equal(field.value, 'browser_mod_*\nlight.stue', 'the list is shown cleaned up')
+  assert.equal(store.toast, tr('settings.excluded_saved'))
+  assert.equal(page._canAutoReturn(), true)
+  assert.equal(text($(page, '.excluded-count')), tr('settings.excluded_count', { count: 2 }))
+  assert.deepEqual(store.getEntitiesByDomain('light'), [])
+})
+
 test('rooms can be dragged to a new place by their handle', async (t) => {
   keepPlacesAndRooms(t)
   store.applySettings({ rooms: [{ name: 'Stue', entityIds: { 'light.stue': {} } }, { name: 'Bad', entityIds: {} }, { name: 'Bod', entityIds: {} }, { name: 'Kontor', entityIds: {} }] })

@@ -12,11 +12,13 @@ let _selectedIndex = 0
 const OTHER = '__other__'
 
 // The left column lists the rooms from Settings. A light that is in no room joins the room with the same
-// name as its Home Assistant area; otherwise it goes under OTHER.
+// name as its Home Assistant area; otherwise it goes under OTHER. A light removed from the floor plan is not listed.
 function getRoomKey(entity) {
   const rooms = store.rooms
   for (const room of rooms) {
-    if (Object.hasOwn(room.entityIds, entity.entity_id)) return room.name
+    const entry = room.entityIds[entity.entity_id]
+    if (entry?.hidden) return null
+    if (entry) return room.name
   }
   const area = store.getEntityArea(entity.entity_id)?.trim().toLowerCase()
   const sameName = area && rooms.find((room) => room.name.trim().toLowerCase() === area)
@@ -34,6 +36,7 @@ function groupByRoom(lights) {
   }
   for (const light of lights) {
     const room = getRoomKey(light)
+    if (room == null) continue
     const group = groups[room] ??= []
     group.push(light)
   }

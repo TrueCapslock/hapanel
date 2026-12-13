@@ -1,6 +1,6 @@
 import { HAClient } from './api/ha-client.js'
 import { saveUrl } from './api/auth.js'
-import { defaultWallPanel, homeFirst, validateSettings } from './settings-data.js'
+import { defaultExcludedEntities, defaultWallPanel, excludeMatcher, homeFirst, validateSettings } from './settings-data.js'
 import { fetchYrWeather } from './api/yr.js'
 import { validatePoints } from './api/schedules.js'
 import { t } from './i18n.js'
@@ -59,6 +59,7 @@ const state = {
   _weatherRefreshTimer: null,
   rooms: loadRooms(),
   wallPanel: saved.wallPanel ?? { ...defaultWallPanel },
+  excludedEntities: saved.excludedEntities ?? [...defaultExcludedEntities],
 }
 
 function settingsData() {
@@ -68,7 +69,14 @@ function settingsData() {
     weatherLocations: state.weatherLocations.map(({ name, lat, lon, isHome }) => ({ name, lat, lon, isHome })),
     rooms: state.rooms,
     wallPanel: state.wallPanel,
+    excludedEntities: state.excludedEntities,
   }
+}
+
+// Entities matching the exclude list are left out everywhere in the panel.
+let isExcluded = () => false
+function refreshExcluded() {
+  isExcluded = excludeMatcher(state.excludedEntities)
 }
 
 function saveSettings() {
@@ -92,6 +100,8 @@ function loadRooms() {
 
 window.__language__ = state.language
 
+refreshExcluded()
+
 const listeners = new Set()
 
 function notify() {
@@ -109,7 +119,9 @@ export function onChange(fn) {
 }
 
 export const store = {
-  get entities() { return state.entities },
+  get entities() { return state.entities.filter((e) => !isExcluded(e.entity_id)) },
+  get excludedEntities() { return state.excludedEntities },
+  get hiddenEntityCount() { return state.entities.filter((e) => isExcluded(e.entity_id)).length },
   get connected() { return state.connected },
   get showConnectionDialog() { return state.showConnectionDialog },
   get connectionUrl() { return state.connectionUrl },
@@ -183,7 +195,7 @@ export const store = {
   },
 
   getEntitiesByDomain(domain) {
-    const entities = state.entities.filter((e) => e.entity_id.startsWith(domain + '.'))
+    const entities = state.entities.filter((e) => e.entity_id.startsWith(domain + '.') && !isExcluded(e.entity_id))
     if (domain !== 'climate' || entities.length) return entities
     const fahrenheit = ['°F', 'F'].includes(state.temperatureUnit)
     return [{
@@ -461,6 +473,13 @@ export const store = {
     notify()
   },
 
+  setExcludedEntities(patterns) {
+    state.excludedEntities = validateSettings({ excludedEntities: patterns }).excludedEntities
+    refreshExcluded()
+    saveSettings()
+    notify()
+  },
+
   setWallPanel(wallPanel) {
     state.wallPanel = validateSettings({ wallPanel }).wallPanel
     saveSettings()
@@ -526,6 +545,7 @@ export const store = {
     const settings = validateSettings(data)
     localStorage.removeItem('hapanel_weather_locations')
     Object.assign(state, settings)
+    refreshExcluded()
     state.activeWeatherIndex = Math.min(state.activeWeatherIndex, Math.max(0, state.weatherLocations.length - 1))
     window.__language__ = state.language
     saveSettings()

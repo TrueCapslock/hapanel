@@ -69,10 +69,39 @@ export function validateSettings(data) {
           if (!inRange(position[axis], 0, 100)) throw new Error('Invalid plan coordinates')
           coordinates[axis] = position[axis]
         }
+        // A device taken off the plan is hidden from the Lighting list until it is placed again.
+        if (position.hidden === true) coordinates.hidden = true
         return [id, coordinates]
       }))
       return { name: room.name, entityIds }
     })
   }
+  if ('excludedEntities' in data) {
+    if (!Array.isArray(data.excludedEntities) || data.excludedEntities.length > 200) throw new Error('Invalid excluded entities')
+    for (const pattern of data.excludedEntities) {
+      if (typeof pattern !== 'string' || pattern.length > 200) throw new Error('Invalid excluded entity')
+    }
+    settings.excludedEntities = parseExcluded(data.excludedEntities.join('\n'))
+  }
   return settings
+}
+
+// Entities to hide, one pattern per line. * matches anything; a pattern is tried against the whole
+// entity id (light.kjeller) and against the part after the dot (browser_mod_*).
+export const defaultExcludedEntities = ['browser_mod_*']
+
+export function parseExcluded(text) {
+  const patterns = String(text).split(/[\n,]/).map((line) => line.trim().toLowerCase()).filter(Boolean)
+  return [...new Set(patterns)].slice(0, 200)
+}
+
+export function excludeMatcher(patterns) {
+  if (patterns.length === 0) return () => false
+  const escape = (part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+  const regexes = patterns.map((pattern) => new RegExp(`^${pattern.split('*').map(escape).join('.*')}$`))
+  return (entityId) => {
+    const id = String(entityId).toLowerCase()
+    const objectId = id.slice(id.indexOf('.') + 1)
+    return regexes.some((regex) => regex.test(id) || regex.test(objectId))
+  }
 }

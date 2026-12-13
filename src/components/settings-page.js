@@ -151,7 +151,7 @@ function roomsSection() {
             <span class="drag-handle" aria-hidden="true"><span class="material-symbols-rounded">drag_indicator</span></span>
             <div class="settings-row-text">
               <span class="settings-row-title loc-list-name">${escapeHtml(room.name)}</span>
-              <span class="settings-row-hint loc-list-coords">${deviceCount(Object.keys(room.entityIds).length)}</span>
+              <span class="settings-row-hint loc-list-coords">${deviceCount(Object.values(room.entityIds).filter((entry) => !entry.hidden).length)}</span>
             </div>
             <div class="room-order">
               <button class="settings-icon-btn room-move-btn" type="button" data-room-move="-1" data-index="${i}"${i === 0 ? ' disabled' : ''} aria-label="${escapeHtml(t('settings.move_up', { name: room.name }))}"><span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span></button>
@@ -163,6 +163,14 @@ function roomsSection() {
       </div>
     `}
     <p class="settings-note">${t('settings.rooms_hint')}</p>
+    <h3>${t('settings.excluded')}</h3>
+    <div class="settings-card settings-excluded">
+      <label class="settings-row-text" for="excluded-entities">
+        <span class="settings-row-hint">${t('settings.excluded_hint')}</span>
+      </label>
+      <textarea id="excluded-entities" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off">${escapeHtml(store.excludedEntities.join('\n'))}</textarea>
+      <span class="settings-row-hint excluded-count" role="status"></span>
+    </div>
   `
 }
 
@@ -240,13 +248,14 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
   const el = document.createElement('div')
   el.className = 'page settings-page'
   let wallChanged = false
+  let excludedChanged = false // the hidden devices field is being edited
   let busy = false // an update is being installed
   let lastData = ''
 
   // What the open section shows from the store; the page re-renders when it changes.
   function sectionData() {
     if (_section === 'weather') return JSON.stringify(store.weatherLocations.map(({ name, lat, lon, isHome }) => [name, lat, lon, isHome]))
-    if (_section === 'rooms') return JSON.stringify(store.rooms.map((room) => [room.name, Object.keys(room.entityIds).length]))
+    if (_section === 'rooms') return JSON.stringify(store.rooms.map((room) => [room.name, Object.values(room.entityIds).filter((entry) => !entry.hidden).length]))
     if (_section === 'connection') return store.connectionUrl
     return ''
   }
@@ -254,6 +263,7 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
   function render() {
     lastData = sectionData()
     wallChanged = false
+    excludedChanged = false
     el.innerHTML = `
       <div class="settings-layout">
         <nav class="settings-nav" aria-label="${t('settings.sections')}">
@@ -388,7 +398,24 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
     })
   }
 
+  function updateHiddenCount() {
+    const count = el.querySelector('.excluded-count')
+    if (count) count.textContent = t('settings.excluded_count', { count: store.hiddenEntityCount })
+  }
+
   function setupRooms() {
+    const excluded = el.querySelector('#excluded-entities')
+    updateHiddenCount()
+    excluded.addEventListener('input', () => { excludedChanged = true })
+    // Saved when the field is left, so the lists on the other pages do not change while typing.
+    excluded.addEventListener('change', () => {
+      store.setExcludedEntities(excluded.value.split('\n'))
+      excluded.value = store.excludedEntities.join('\n')
+      excludedChanged = false
+      updateHiddenCount()
+      store.showToast(t('settings.excluded_saved'), 3000)
+    })
+
     el.querySelectorAll('[data-room-move]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const index = parseInt(btn.dataset.index)
@@ -590,11 +617,12 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
 
   const unsub = onChange(() => {
     if (_section === 'connection') updateConnection()
+    if (_section === 'rooms') updateHiddenCount()
     if (sectionData() !== lastData) render()
   })
 
   render()
-  el._canAutoReturn = () => !wallChanged && !busy
+  el._canAutoReturn = () => !wallChanged && !excludedChanged && !busy
   el._cleanup = () => unsub()
   return el
 }

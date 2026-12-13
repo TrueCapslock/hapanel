@@ -624,6 +624,9 @@ button { touch-action: manipulation; cursor: pointer }
 .blueprint-options label { display: inline-flex; align-items: center; gap: 6px }
 .blueprint-options select { max-width: min(32ch, 68vw) }
 .blueprint-options span { color: var(--muted) }
+.blueprint-options .blueprint-remove { color: #ff9a92; border-color: #c9544d }
+.blueprint-options button:disabled { opacity: .45; cursor: default }
+.blueprint-image-wrap .bp-overlay-marker.missing { opacity: .55; border-style: dashed }
 .blueprint-canvas { container-type: size; position: relative; flex: 1; min-height: 0; display: grid; place-items: center }
 /*
   The grid around the plan continues the grid drawn in apartment-blueprint.png (1455 × 1081 px).
@@ -1411,3 +1414,15 @@ button { touch-action: manipulation; cursor: pointer }
 ::-webkit-scrollbar-track { background: transparent }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 3px }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.26) }
+/* Hidden devices in Settings › Rooms */
+.settings-excluded { display: flex; flex-direction: column; gap: 14px; padding: 26px 30px }
+.settings-excluded textarea {
+  width: 100%; min-height: 160px; padding: 16px 20px; resize: vertical;
+  border: 3px solid #232832; border-radius: 10px; background: var(--dark); color: var(--cream); outline: none;
+  font-family: Consolas, 'Cascadia Mono', monospace; font-size: 26px; line-height: 1.4;
+}
+.settings-excluded textarea:focus { border-color: var(--blue) }
+@media (max-width: 900px) {
+  .settings-excluded { padding: 16px 18px }
+  .settings-excluded textarea { font-size: 17px; min-height: 110px }
+}

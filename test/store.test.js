@@ -103,6 +103,28 @@ test('entity updates add, replace and remove entities and record the time', asyn
   await flush()
 })
 
+test('hidden devices are left out of every list, browser_mod_ ones by default', async () => {
+  assert.deepEqual(store.excludedEntities, ['browser_mod_*'], 'the default hides Browser Mod devices')
+  store.updateEntity('light.stue', { entity_id: 'light.stue', state: 'on' })
+  store.updateEntity('light.browser_mod_1a2b', { entity_id: 'light.browser_mod_1a2b', state: 'on' })
+  store.updateEntity('sensor.browser_mod_1a2b_battery', { entity_id: 'sensor.browser_mod_1a2b_battery', state: '80' })
+  assert.deepEqual(store.getEntitiesByDomain('light').map(({ entity_id }) => entity_id), ['light.stue'])
+  assert.deepEqual(store.entities.map(({ entity_id }) => entity_id), ['light.stue'])
+  assert.equal(store.hiddenEntityCount, 2)
+
+  store.setExcludedEntities(['light.stue', ''])
+  assert.deepEqual(store.excludedEntities, ['light.stue'])
+  assert.deepEqual(store.getEntitiesByDomain('light').map(({ entity_id }) => entity_id), ['light.browser_mod_1a2b'], 'a new list applies at once')
+  assert.deepEqual(savedSettings().excludedEntities, ['light.stue'], 'and is saved')
+  assert.equal(JSON.parse(store.exportSettings()).excludedEntities[0], 'light.stue', 'and is part of the backup')
+
+  store.applySettings({ excludedEntities: [] })
+  assert.equal(store.getEntitiesByDomain('light').length, 2, 'an imported list applies as well')
+  store.setExcludedEntities(['browser_mod_*'])
+  for (const id of ['light.stue', 'light.browser_mod_1a2b', 'sensor.browser_mod_1a2b_battery']) store.updateEntity(id, null)
+  await flush()
+})
+
 test('without thermostats a demo thermostat with its own schedule is offered', async () => {
   const [demo] = store.getEntitiesByDomain('climate')
   assert.equal(demo.entity_id, 'climate.dummy_thermostat')
@@ -215,7 +237,7 @@ test('wall panel and room settings are validated and saved', async () => {
 
 test('settings round-trip through export and import, and invalid imports change nothing', async () => {
   const exported = JSON.parse(store.exportSettings())
-  assert.deepEqual(Object.keys(exported).sort(), ['language', 'rooms', 'units', 'wallPanel', 'weatherLocations'])
+  assert.deepEqual(Object.keys(exported).sort(), ['excludedEntities', 'language', 'rooms', 'units', 'wallPanel', 'weatherLocations'])
   assert.deepEqual(Object.keys(exported.weatherLocations[0]).sort(), ['isHome', 'lat', 'lon', 'name'])
 
   assert.equal(store.importSettings('{not json'), false)

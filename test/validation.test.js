@@ -111,3 +111,22 @@ test('weather places keep one home place, and it comes first', () => {
   assert.deepEqual(places([place('Bergen'), place('Oslo')]), ['Bergen', 'Oslo'], 'without a home place the order is kept')
   assert.deepEqual(places([]), [])
 })
+
+test('hidden device patterns are cleaned up and match the whole id or the part after the dot', async () => {
+  const { excludeMatcher, parseExcluded } = await import('../src/settings-data.js')
+  assert.deepEqual(parseExcluded(' browser_mod_* \n\nLight.Kjeller, light.kjeller\n'), ['browser_mod_*', 'light.kjeller'], 'trimmed, lower case, no blanks or duplicates')
+  assert.deepEqual(validateSettings({ excludedEntities: ['A', ' a ', ''] }).excludedEntities, ['a'])
+  assert.throws(() => validateSettings({ excludedEntities: 'browser_mod_*' }), /Invalid excluded entities/)
+  assert.throws(() => validateSettings({ excludedEntities: [7] }), /Invalid excluded entity/)
+
+  const hidden = excludeMatcher(['browser_mod_*', 'light.kjeller', 'sensor.*_battery'])
+  assert.equal(hidden('light.browser_mod_abc123'), true, 'browser_mod_* matches after the dot')
+  assert.equal(hidden('media_player.browser_mod_kjokken'), true)
+  assert.equal(hidden('light.kjeller'), true)
+  assert.equal(hidden('light.kjeller_2'), false, 'without * the whole id must match')
+  assert.equal(hidden('sensor.dor_battery'), true)
+  assert.equal(hidden('light.stue_browser_mod'), false)
+  assert.equal(hidden('LIGHT.KJELLER'), true, 'case is ignored')
+  assert.equal(excludeMatcher(['light.(x)+'])('light.(x)+'), true, 'other characters are matched literally')
+  assert.equal(excludeMatcher([])('light.browser_mod_x'), false)
+})
