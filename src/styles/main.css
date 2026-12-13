@@ -1210,6 +1210,11 @@ button { touch-action: manipulation; cursor: pointer }
 }
 .scenes-page .empty-state { position: static; margin: 40px auto }
 
+/* iPad Pro in landscape (1366 px): a narrower title column leaves room for three scenes side by side. */
+@media (min-width: 1201px) and (max-width: 1400px) {
+  .scene-group { grid-template-columns: 350px minmax(0, 1fr) }
+}
+
 @media (max-width: 1200px) {
   .scenes-page { padding: 36px 40px 48px }
   .scene-groups { gap: 48px }
