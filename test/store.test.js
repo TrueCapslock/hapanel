@@ -237,7 +237,7 @@ test('wall panel and room settings are validated and saved', async () => {
 
 test('settings round-trip through export and import, and invalid imports change nothing', async () => {
   const exported = JSON.parse(store.exportSettings())
-  assert.deepEqual(Object.keys(exported).sort(), ['excludedEntities', 'language', 'rooms', 'units', 'wallPanel', 'weatherLocations'])
+  assert.deepEqual(Object.keys(exported).sort(), ['excludedEntities', 'indoorSensor', 'language', 'rooms', 'units', 'wallPanel', 'weatherLocations'])
   assert.deepEqual(Object.keys(exported.weatherLocations[0]).sort(), ['isHome', 'lat', 'lon', 'name'])
 
   assert.equal(store.importSettings('{not json'), false)

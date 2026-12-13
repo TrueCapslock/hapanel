@@ -112,6 +112,17 @@ test('weather places keep one home place, and it comes first', () => {
   assert.deepEqual(places([]), [])
 })
 
+test('the indoor sensor is a sensor or thermostat id, or none', () => {
+  assert.equal(validateSettings({ indoorSensor: 'sensor.stue_temp' }).indoorSensor, 'sensor.stue_temp')
+  assert.equal(validateSettings({ indoorSensor: 'climate.stue' }).indoorSensor, 'climate.stue')
+  assert.equal(validateSettings({ indoorSensor: null }).indoorSensor, null)
+  for (const bad of ['light.stue', 'sensor.Stue', '', 7]) {
+    assert.throws(() => validateSettings({ indoorSensor: bad }), /Invalid indoor sensor/)
+  }
+  const { rooms } = validateSettings({ rooms: [{ name: 'Stue', entityIds: { 'light.a': { hidden: true, x: 5 }, 'light.b': { hidden: 'yes' } } }] })
+  assert.deepEqual(rooms[0].entityIds, { 'light.a': { x: 5, hidden: true }, 'light.b': {} }, 'only a true hidden mark is kept')
+})
+
 test('hidden device patterns are cleaned up and match the whole id or the part after the dot', async () => {
   const { excludeMatcher, parseExcluded } = await import('../src/settings-data.js')
   assert.deepEqual(parseExcluded(' browser_mod_* \n\nLight.Kjeller, light.kjeller\n'), ['browser_mod_*', 'light.kjeller'], 'trimmed, lower case, no blanks or duplicates')

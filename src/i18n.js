@@ -1,6 +1,9 @@
 export const locales = {
   english: {
-    home: { kicker: 'Home Assistant', title: 'Control Center', settings: 'Settings', menu: 'Main menu' },
+    home: {
+      kicker: 'Home Assistant', title: 'Control Center', settings: 'Settings', menu: 'Main menu',
+      lights_suffix: 'of {total} lights on',
+    },
     menu: {
       weather: 'Weather', weather_detail: 'Forecast and conditions',
       lighting: 'Lighting', lighting_detail: 'Rooms and dimmers',
@@ -75,6 +78,8 @@ export const locales = {
       language_hint: 'Each language is written in itself, so it is easy to find.',
       units_hint: 'Used for temperature, wind and rain.',
       general_intro: 'Language and units for the whole panel.',
+      home_page: 'Home page', indoor: 'Indoor temperature', indoor_auto: 'First thermostat',
+      indoor_hint: 'Shown on the HVAC card on the Home page.',
       wall_intro: 'How the panel behaves when nobody is using it.',
       weather_intro: 'The places you want a forecast for, in the order shown on the Weather page. The home place is always at the top: tap the house to choose another one.',
       rooms_intro: 'Rooms are shown in this order on Lighting and HVAC.',
@@ -168,7 +173,10 @@ export const locales = {
     },
   },
   norwegian: {
-    home: { kicker: 'Home Assistant', title: 'Kontrollsenter', settings: 'Innstillinger', menu: 'Hovedmeny' },
+    home: {
+      kicker: 'Home Assistant', title: 'Kontrollsenter', settings: 'Innstillinger', menu: 'Hovedmeny',
+      lights_suffix: 'av {total} lys p\u00e5',
+    },
     menu: {
       weather: 'V\u00e6r', weather_detail: 'Prognose og forhold',
       lighting: 'Belysning', lighting_detail: 'Rom og dimmere',
@@ -243,6 +251,8 @@ export const locales = {
       language_hint: 'Spr\u00e5ket skrives p\u00e5 seg selv, s\u00e5 det er lett \u00e5 finne.',
       units_hint: 'Brukes for temperatur, vind og nedb\u00f8r.',
       general_intro: 'Spr\u00e5k og m\u00e5leenheter for hele panelet.',
+      home_page: 'Forside', indoor: 'Innetemperatur', indoor_auto: 'F\u00f8rste termostat',
+      indoor_hint: 'Vises p\u00e5 Varme-kortet p\u00e5 forsiden.',
       wall_intro: 'Hvordan panelet oppf\u00f8rer seg n\u00e5r ingen bruker det.',
       weather_intro: 'Stedene du vil se v\u00e6rvarsel for, i samme rekkef\u00f8lge som p\u00e5 V\u00e6r-siden. Hjemmestedet ligger alltid \u00f8verst. Trykk p\u00e5 huset for \u00e5 velge et annet.',
       rooms_intro: 'Rommene vises i denne rekkef\u00f8lgen p\u00e5 Belysning og Varme.',

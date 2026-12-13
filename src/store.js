@@ -60,6 +60,7 @@ const state = {
   rooms: loadRooms(),
   wallPanel: saved.wallPanel ?? { ...defaultWallPanel },
   excludedEntities: saved.excludedEntities ?? [...defaultExcludedEntities],
+  indoorSensor: saved.indoorSensor ?? null,
 }
 
 function settingsData() {
@@ -70,6 +71,7 @@ function settingsData() {
     rooms: state.rooms,
     wallPanel: state.wallPanel,
     excludedEntities: state.excludedEntities,
+    indoorSensor: state.indoorSensor,
   }
 }
 
@@ -121,6 +123,7 @@ export function onChange(fn) {
 export const store = {
   get entities() { return state.entities.filter((e) => !isExcluded(e.entity_id)) },
   get excludedEntities() { return state.excludedEntities },
+  get indoorSensor() { return state.indoorSensor },
   get hiddenEntityCount() { return state.entities.filter((e) => isExcluded(e.entity_id)).length },
   get connected() { return state.connected },
   get showConnectionDialog() { return state.showConnectionDialog },
@@ -476,6 +479,13 @@ export const store = {
   setExcludedEntities(patterns) {
     state.excludedEntities = validateSettings({ excludedEntities: patterns }).excludedEntities
     refreshExcluded()
+    saveSettings()
+    notify()
+  },
+
+  // The sensor whose temperature the Home page shows on the HVAC card; null picks the first thermostat.
+  setIndoorSensor(entityId) {
+    state.indoorSensor = validateSettings({ indoorSensor: entityId || null }).indoorSensor
     saveSettings()
     notify()
   },

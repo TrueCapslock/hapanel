@@ -4,6 +4,7 @@ import { store, onChange } from '../store.js'
 import { t, locale } from '../i18n.js'
 import { LocationPicker } from './overview.js'
 import { sortable } from './sortable.js'
+import { indoorSensors } from './home-page.js'
 
 // The open section is remembered while the panel runs, so returning to Settings shows the same section.
 let _section = 'general'
@@ -63,7 +64,22 @@ function generalSection() {
       ${row(t('settings.language'), t('settings.language_hint'), segment('language', [['english', t('settings.english')], ['norwegian', t('settings.norwegian')]]))}
       ${row(t('settings.units'), t('settings.units_hint'), segment('units', [['metric', t('settings.metric')], ['imperial', t('settings.imperial')]]))}
     </div>
+    <h3>${t('settings.home_page')}</h3>
+    <div class="settings-card">
+      ${row(`<label for="indoor-sensor">${t('settings.indoor')}</label>`, t('settings.indoor_hint'), indoorSelect())}
+    </div>
   `
+}
+
+// The sensor for the indoor temperature on the Home page. A saved sensor that is gone is still listed.
+function indoorSelect() {
+  const chosen = store.indoorSensor
+  const sensors = indoorSensors().map((entity) => [entity.entity_id, entity.attributes?.friendly_name || entity.entity_id])
+  if (chosen && !sensors.some(([id]) => id === chosen)) sensors.push([chosen, t('blueprint.missing', { id: chosen })])
+  return `<select id="indoor-sensor" class="settings-select">
+    <option value="">${t('settings.indoor_auto')}</option>
+    ${sensors.map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')}
+  </select>`
 }
 
 function wallSection() {
@@ -257,6 +273,7 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
     if (_section === 'weather') return JSON.stringify(store.weatherLocations.map(({ name, lat, lon, isHome }) => [name, lat, lon, isHome]))
     if (_section === 'rooms') return JSON.stringify(store.rooms.map((room) => [room.name, Object.values(room.entityIds).filter((entry) => !entry.hidden).length]))
     if (_section === 'connection') return store.connectionUrl
+    if (_section === 'general') return JSON.stringify([store.indoorSensor, indoorSensors().map((entity) => [entity.entity_id, entity.attributes?.friendly_name])])
     return ''
   }
 
@@ -296,6 +313,7 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
       })
     })
 
+    if (_section === 'general') setupGeneral()
     if (_section === 'wall') setupWall()
     if (_section === 'weather') setupWeather()
     if (_section === 'rooms') setupRooms()
@@ -613,6 +631,12 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
         installBtn.disabled = false
       }
     })
+  }
+
+  function setupGeneral() {
+    const select = el.querySelector('#indoor-sensor')
+    select.value = store.indoorSensor ?? ''
+    select.addEventListener('change', () => store.setIndoorSensor(select.value))
   }
 
   const unsub = onChange(() => {

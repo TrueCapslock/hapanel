@@ -76,6 +76,12 @@ export function validateSettings(data) {
       return { name: room.name, entityIds }
     })
   }
+  if ('indoorSensor' in data) {
+    if (data.indoorSensor !== null && (typeof data.indoorSensor !== 'string' || !/^(?:sensor|climate)\.[a-z0-9_]+$/.test(data.indoorSensor))) {
+      throw new Error('Invalid indoor sensor')
+    }
+    settings.indoorSensor = data.indoorSensor
+  }
   if ('excludedEntities' in data) {
     if (!Array.isArray(data.excludedEntities) || data.excludedEntities.length > 200) throw new Error('Invalid excluded entities')
     for (const pattern of data.excludedEntities) {
