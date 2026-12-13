@@ -1213,9 +1213,9 @@ button { touch-action: manipulation; cursor: pointer }
 @media (max-width: 1200px) {
   .scenes-page { padding: 36px 40px 48px }
   .scene-groups { gap: 48px }
-  .scene-group { grid-template-columns: 300px minmax(0, 1fr) }
-  .scene-group-title h3 { font-size: 38px }
-  .scene-group-title span { font-size: 25px }
+  .scene-group { grid-template-columns: 220px minmax(0, 1fr); gap: 24px }
+  .scene-group-title h3 { font-size: 34px }
+  .scene-group-title span { font-size: 23px }
   .scene-cards { gap: 28px }
   .scene-btn { width: 280px; height: 164px; padding: 24px 24px 36px }
   .scene-btn-icon { font-size: 42px }
