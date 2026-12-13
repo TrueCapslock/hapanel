@@ -11,7 +11,7 @@ export function ApartmentBlueprint(domain, activate) {
   el.setAttribute('aria-label', t('blueprint.title'))
   el.innerHTML = `
     <div class="blueprint-toolbar">
-      <button type="button" class="blueprint-edit" aria-pressed="false">${t('blueprint.edit')}</button>
+      <button type="button" class="blueprint-edit" aria-pressed="false" aria-label="${t('blueprint.edit')}" title="${t('blueprint.edit')}"><span class="material-symbols-rounded" aria-hidden="true">edit</span></button>
       <div class="blueprint-options" hidden>
         <label>${t('schedule.device')} <select class="blueprint-device"></select></label>
         <label>${t('blueprint.room')} <select class="blueprint-room"></select></label>
@@ -131,7 +131,10 @@ export function ApartmentBlueprint(domain, activate) {
   edit.addEventListener('click', () => {
     editing = !editing
     edit.setAttribute('aria-pressed', String(editing))
-    edit.textContent = t(editing ? 'blueprint.done' : 'blueprint.edit')
+    const label = t(editing ? 'blueprint.done' : 'blueprint.edit')
+    edit.setAttribute('aria-label', label)
+    edit.title = label
+    edit.firstElementChild.textContent = editing ? 'check' : 'edit'
     options.hidden = !editing
     el.classList.toggle('editing', editing)
     selectDevice(device.value)

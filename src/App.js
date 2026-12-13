@@ -49,6 +49,12 @@ export function App() {
   let activePage
   const savedUrl = getSavedUrl()
 
+  function disconnect() {
+    session?.logout().catch(() => {})
+    session = null
+    store.disconnect()
+  }
+
   async function connectFromConfig() {
     loadingConfig = true
     configError = ''
@@ -136,9 +142,7 @@ export function App() {
     header.innerHTML = `<button class="header-back" type="button" aria-label="${t('app.disconnect')}"><span class="material-symbols-rounded">arrow_back</span></button><div class="header-title"></div><div class="header-time"></div><div class="header-date"></div>`
     header.querySelector('.header-back').addEventListener('click', () => {
       if (store.currentView === 'home') {
-        session?.logout().catch(() => {})
-        session = null
-        store.disconnect()
+        disconnect()
       } else {
         store.navigate('home')
       }
@@ -238,14 +242,38 @@ export function App() {
   toastEl.className = 'toast'
   toastEl.setAttribute('role', 'status')
   document.body.appendChild(toastEl)
+  let shownToast = null
+  let shownAction = null
   const unsubToast = onChange(() => {
     if (store.toast) {
-      toastEl.textContent = store.toast
+      // Only rebuild when the toast changes, so a press on its button is not lost to a re-render.
+      if (store.toast !== shownToast || store.toastAction !== shownAction) {
+        shownToast = store.toast
+        shownAction = store.toastAction
+        toastEl.textContent = shownToast
+        toastEl.classList.toggle('has-action', !!shownAction)
+        if (shownAction) {
+          const action = shownAction
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'toast-action'
+          button.textContent = action.label
+          button.addEventListener('click', () => {
+            store.dismissToast()
+            action.run()
+          })
+          toastEl.appendChild(button)
+        }
+      }
       toastEl.classList.add('visible')
     } else {
-      toastEl.classList.remove('visible')
+      shownToast = null
+      shownAction = null
+      toastEl.classList.remove('visible', 'has-action')
     }
   })
+  // Pages ask for a disconnect with this event, for example the Connection settings.
+  el.addEventListener('hapanel:disconnect', disconnect)
   const stopWallPanel = watchWallPanel(el, () =>
     !el.querySelector('.location-picker') && (activePage?._canAutoReturn?.() ?? true), { store, onChange })
 
@@ -253,6 +281,7 @@ export function App() {
     stopWallPanel()
     unsub()
     unsubToast()
+    el.removeEventListener('hapanel:disconnect', disconnect)
     toastEl.remove()
   }
   return el

@@ -142,7 +142,7 @@ function TodayDetail(d) {
   `
 }
 
-function LocationPicker() {
+export function LocationPicker() {
   const overlay = document.createElement('div')
   overlay.className = 'connection-overlay'
   overlay.innerHTML = `

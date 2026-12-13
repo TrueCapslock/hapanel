@@ -23,6 +23,8 @@ globalThis.fetch = async (url) => {
 }
 
 const { store, onChange } = await import('../src/store.js')
+const { t: tr } = await import('../src/i18n.js')
+const failsWith = (key) => (error) => error.message === tr(key)
 const savedSettings = () => JSON.parse(localStorage.getItem('hapanel_settings'))
 
 test('saved settings and legacy weather places are loaded at start-up', () => {
@@ -233,8 +235,8 @@ test('settings round-trip through export and import, and invalid imports change 
 })
 
 test('server import and export need a connection', async () => {
-  await assert.rejects(store.exportToServer(), /Not connected/)
-  await assert.rejects(store.importFromServer(), /Not connected/)
+  await assert.rejects(store.exportToServer(), failsWith('settings.not_connected'))
+  await assert.rejects(store.importFromServer(), failsWith('settings.not_connected'))
 })
 
 test('connecting loads configuration, areas and the home forecast, and disconnect clears it', async (t) => {
@@ -279,7 +281,7 @@ test('connecting loads configuration, areas and the home forecast, and disconnec
   await store.importFromServer()
   assert.equal(store.language, 'english')
   ws.handlers['frontend/get_user_data'] = { value: null }
-  await assert.rejects(store.importFromServer(), /No settings found/)
+  await assert.rejects(store.importFromServer(), failsWith('settings.no_server_settings'))
 
   ws.last.close()
   assert.equal(store.online, false)

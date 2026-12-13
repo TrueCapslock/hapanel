@@ -47,6 +47,7 @@ const state = {
   selectedClimateId: null,
   error: null,
   toast: null,
+  toastAction: null,
   _toastTimer: null,
   latitude: null,
   longitude: null,
@@ -123,6 +124,7 @@ export const store = {
   get sidebarOpen() { return state.sidebarOpen },
   get error() { return state.error },
   get toast() { return state.toast },
+  get toastAction() { return state.toastAction },
   get entityAreaMap() { return state.entityAreaMap },
   get language() { return state.language },
   get units() { return state.units },
@@ -254,13 +256,19 @@ export const store = {
     notify()
   },
 
-  showToast(message, duration) {
+  // action: optional { label, run } shown as a button in the toast, for example Undo.
+  showToast(message, duration, action = null) {
     state.toast = message
+    state.toastAction = action
     clearTimeout(state._toastTimer)
-    state._toastTimer = setTimeout(() => {
-      state.toast = null
-      notify()
-    }, duration || 4000)
+    state._toastTimer = setTimeout(() => this.dismissToast(), duration || 4000)
+    notify()
+  },
+
+  dismissToast() {
+    clearTimeout(state._toastTimer)
+    state.toast = null
+    state.toastAction = null
     notify()
   },
 
@@ -363,6 +371,14 @@ export const store = {
     notify()
   },
 
+  // Puts back a place removed with removeWeatherLocation, at its old position and with its forecast.
+  restoreWeatherLocation(loc, index) {
+    if (!loc || state.weatherLocations.some((l) => Math.abs(l.lat - loc.lat) < 0.01 && Math.abs(l.lon - loc.lon) < 0.01)) return
+    state.weatherLocations.splice(Math.min(Math.max(0, index), state.weatherLocations.length), 0, loc)
+    saveSettings()
+    notify()
+  },
+
   setHomeLocation(index) {
     const loc = state.weatherLocations[index]
     if (!loc || loc.isHome) return
@@ -448,14 +464,14 @@ export const store = {
   },
 
   async exportToServer() {
-    if (!state.client) throw new Error('Not connected')
+    if (!state.client) throw new Error(t('settings.not_connected'))
     await state.client.request({ type: 'frontend/set_user_data', key: 'hapanel_settings', value: settingsData() })
   },
 
   async importFromServer() {
-    if (!state.client) throw new Error('Not connected')
+    if (!state.client) throw new Error(t('settings.not_connected'))
     const result = await state.client.request({ type: 'frontend/get_user_data', key: 'hapanel_settings' })
-    if (result?.value == null) throw new Error('No settings found on server')
+    if (result?.value == null) throw new Error(t('settings.no_server_settings'))
     this.applySettings(result.value)
   },
 
