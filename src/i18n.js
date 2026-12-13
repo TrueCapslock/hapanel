@@ -12,6 +12,7 @@ export const locales = {
       lighting_views: 'Lighting views', delete_schedule: 'Delete schedule', next: 'Next',
       schedule_title: '{name} Schedule', no_scenes: 'No scenes', previous: 'Previous',
       no_lights: 'No lights found in Home Assistant.',
+      other_lights: 'Other lights',
     },
     hvac: {
       fan: 'Fan', mode: 'Mode', auto: 'Auto', lower: 'Lower temperature', raise: 'Raise temperature',
@@ -170,6 +171,7 @@ export const locales = {
       lighting_views: 'Belysningsvisninger', delete_schedule: 'Slett plan', next: 'Neste',
       schedule_title: '{name} Plan', no_scenes: 'Ingen scener', previous: 'Forrige',
       no_lights: 'Fant ingen lys i Home Assistant.',
+      other_lights: 'Andre lys',
     },
     hvac: {
       fan: 'Vifte', mode: 'Modus', auto: 'Auto', lower: 'Senk temperatur', raise: '\u00d8k temperatur',

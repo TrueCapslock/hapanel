@@ -56,7 +56,7 @@ const slideNames = (page) => $$(page, '.lc-slide .lc-room').map(text)
 const activeRoom = (page) => text($(page, '.lights-room-list .entity-row.active'))
 const tab = (page, view) => $(page, `[data-lights-view="${view}"]`)
 
-test('lights are grouped by configured room, area and entity id, in the configured order', async (t) => {
+test('the list shows only the configured rooms, and lights in no room come last under Other lights', async (t) => {
   store.setRooms([
     { name: 'Stue', entityIds: { 'light.sofa': {}, 'light.tak': {} } },
     { name: 'Kjøkken', entityIds: {} },
@@ -67,17 +67,30 @@ test('lights are grouped by configured room, area and entity id, in the configur
     dimmable('light.desk', 'off', 0, 'Desk'),
     dimmable('light.living_room_ceiling', 'off', 0, 'Ceiling'),
     dimmable('light.hall', 'off', 0, 'Hall'),
+    dimmable('light.benk', 'on', 255, 'Benk'),
   ], {
-    'config/area_registry/list': [{ area_id: 'office', name: 'Office' }],
-    'config/entity_registry/list': [{ entity_id: 'light.desk', area_id: 'office' }],
+    'config/area_registry/list': [{ area_id: 'office', name: 'Office' }, { area_id: 'kitchen', name: ' kjøkken ' }],
+    'config/entity_registry/list': [{ entity_id: 'light.desk', area_id: 'office' }, { entity_id: 'light.benk', area_id: 'kitchen' }],
   })
 
   const page = openPage(t)
-  assert.deepEqual(roomNames(page), ['Stue', 'Kjøkken', 'Office', 'Living Room', 'hall'])
+  assert.deepEqual(roomNames(page), ['Stue', 'Kjøkken', tr('light.other_lights')], 'no extra rows for areas or entity ids')
   assert.equal(activeRoom(page), 'Stue', 'the first room is selected')
   assert.deepEqual(slideNames(page), ['Sofalampe', 'Taklampe'], 'lights follow the order of the room settings')
   assert.equal($$(page, '.lc-nav-dots span').length, 2)
   assert.equal($(page, '.empty-state'), null)
+
+  click($(page, '[data-room="Kjøkken"]'))
+  assert.deepEqual(slideNames(page), ['Benk'], 'a light whose Home Assistant area has the room\'s name is in that room')
+  click($$(page, '[data-room]').at(-1))
+  assert.deepEqual(slideNames(page).sort(), ['Ceiling', 'Desk', 'Hall'], 'the rest are under Other lights')
+})
+
+test('every light is in a configured room when all have one, so there is no Other lights row', async (t) => {
+  store.setRooms([{ name: 'Gang', entityIds: { 'light.gang': {} } }])
+  await connect(t, [dimmable('light.gang', 'off', 0, 'Gang')])
+  const page = openPage(t)
+  assert.deepEqual(roomNames(page), ['Gang'])
 })
 
 test('choosing a room shows its lights and an empty room shows no control', async (t) => {
@@ -89,8 +102,9 @@ test('choosing a room shows its lights and an empty room shows no control', asyn
   const page = openPage(t)
   assert.equal(activeRoom(page), 'Gang')
 
-  click($(page, '[data-room="bad"]'))
-  assert.equal(activeRoom(page), 'bad')
+  assert.deepEqual(roomNames(page), ['Gang', 'Bod', tr('light.other_lights')])
+  click($$(page, '[data-room]').at(-1))
+  assert.equal(activeRoom(page), tr('light.other_lights'))
   assert.deepEqual(slideNames(page), ['Speil'])
   assert.equal($(page, '.lc-nav'), null, 'a single light needs no carousel navigation')
 

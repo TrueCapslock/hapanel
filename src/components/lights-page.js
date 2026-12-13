@@ -7,23 +7,23 @@ import { ApartmentBlueprint } from './apartment-blueprint.js'
 let _selectedRoom = null
 let _selectedIndex = 0
 
+// Lights that are in no room are gathered under one entry, after the rooms.
+const OTHER = '__other__'
+
+// The left column lists the rooms from Settings. A light that is in no room joins the room with the same
+// name as its Home Assistant area; otherwise it goes under OTHER.
 function getRoomKey(entity) {
   const rooms = store.rooms
   for (const room of rooms) {
     if (Object.hasOwn(room.entityIds, entity.entity_id)) return room.name
   }
-  const area = store.getEntityArea(entity.entity_id)
-  if (area) return area
-  const name = (entity.entity_id || '').split('.')[1] || ''
-  const parts = name.split('_')
-  if (parts.length <= 1) return parts[0] || 'other'
-  return parts.slice(0, -1).join('_')
+  const area = store.getEntityArea(entity.entity_id)?.trim().toLowerCase()
+  const sameName = area && rooms.find((room) => room.name.trim().toLowerCase() === area)
+  return sameName ? sameName.name : OTHER
 }
 
 function displayName(key) {
-  // Keep custom room names as-is; format fallback keys from entity_id
-  if (key.includes('_')) return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-  return key
+  return key === OTHER ? t('light.other_lights') : key
 }
 
 function groupByRoom(lights) {
