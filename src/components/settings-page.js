@@ -116,7 +116,10 @@ function weatherSection() {
               <span class="settings-row-hint loc-list-coords">${coordinates(loc.lat, loc.lon)}</span>
             </div>
             ${loc.isHome ? '' : `
-              <button class="settings-icon-btn loc-delete-btn" type="button" data-index="${i}" aria-label="${t('weather.delete_location')} ${escapeHtml(loc.name)}"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
+              <div class="settings-row-actions">
+                <button class="settings-icon-btn loc-home-btn" type="button" data-home-index="${i}" aria-label="${escapeHtml(t('settings.make_home', { name: loc.name }))}" title="${escapeHtml(t('settings.make_home', { name: loc.name }))}"><span class="material-symbols-rounded" aria-hidden="true">home</span></button>
+                <button class="settings-icon-btn loc-delete-btn" type="button" data-index="${i}" aria-label="${t('weather.delete_location')} ${escapeHtml(loc.name)}"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
+              </div>
             `}
           </div>
         `).join('')}
@@ -332,6 +335,14 @@ export function SettingsPage({ reload = () => location.reload(), reloadDelay = 1
   function setupWeather() {
     el.querySelector('#add-place-btn').addEventListener('click', () => {
       document.getElementById('app-root')?.appendChild(LocationPicker())
+    })
+    el.querySelectorAll('[data-home-index]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const index = parseInt(btn.dataset.homeIndex)
+        const loc = store.weatherLocations[index]
+        store.setHomeLocation(index)
+        store.showToast(t('settings.home_set', { name: loc.name }), 3000)
+      })
     })
     el.querySelectorAll('.loc-delete-btn[data-index]').forEach((btn) => {
       btn.addEventListener('click', () => {

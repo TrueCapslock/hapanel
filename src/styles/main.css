@@ -830,9 +830,10 @@ button { touch-action: manipulation; cursor: pointer }
 .settings-icon-btn:hover:not(:disabled) { background: rgba(255,255,255,.08) }
 .settings-icon-btn:disabled { opacity: .3; cursor: default }
 .loc-delete-btn { color: #ff9a92 }
+.loc-home-btn { color: #8ccce6 }
 .loc-delete-btn:hover { background: rgba(201,84,77,.2) !important }
 .loc-list .settings-row { min-height: 120px; padding-right: 20px }
-.room-order { display: flex; gap: 6px }
+.room-order, .settings-row-actions { display: flex; gap: 6px }
 
 .settings-status { justify-content: flex-start; gap: 25px; min-height: 140px }
 .settings-status-dot { flex-shrink: 0; width: 60px; height: 60px; border-radius: 50%; background: #4fbf86; box-shadow: 0 0 12px rgba(79,191,134,.35) }
