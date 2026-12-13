@@ -1166,15 +1166,62 @@ button { touch-action: manipulation; cursor: pointer }
   .bp-overlay-marker small { font-size: 10px }
   .bp-overlay-marker.on { box-shadow: 0 0 14px rgba(255,211,75,.6), inset 0 0 8px rgba(255,255,255,.15) }
 }
-.scenes-grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 60px; align-content: flex-start }
+/* Scenes: one row per group, the group's name and count on the left and its scenes as cards. */
+.scenes-page { flex: 1; min-height: 0; overflow-y: auto; padding: 50px 80px 60px }
+.scene-groups { display: flex; flex-direction: column; gap: 68px }
+.scene-group { display: grid; grid-template-columns: 460px minmax(0, 1fr); align-items: center; gap: 30px }
+.scene-group-title { display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.scene-group-title h3 { font-size: 50px; font-weight: 700; color: var(--cream); overflow-wrap: anywhere }
+.scene-group-title span { font-size: 32px; color: var(--muted) }
+.scene-cards { display: flex; flex-wrap: wrap; gap: 46px }
 .scene-btn {
-  width: 300px; height: 240px; border-radius: 28px; border: 0; background: linear-gradient(145deg, #2e3540, #1e232b);
-  color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-  box-shadow: 0 8px 16px rgba(0,0,0,.3); cursor: pointer; transition: background .15s, transform .1s;
+  position: relative; width: 352px; height: 200px; padding: 30px 32px 44px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  border: 4px solid transparent; border-radius: 18px; background: linear-gradient(#2b3039, #21252c);
+  color: var(--cream); text-align: left; cursor: pointer;
+  box-shadow: 0 10px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
+  transition: transform .1s, background .15s;
 }
-.scene-btn:active { transform: scale(.95); background: linear-gradient(145deg, #3a4350, #2e3540) }
-.scene-btn .material-symbols-rounded { font-size: 72px; color: var(--muted) }
-.scene-btn-name { font-size: 30px; font-weight: 700; text-align: center }
+.scene-btn::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--scene-bar) }
+.scene-btn:hover { background: linear-gradient(#313742, #262a32) }
+.scene-btn:active { transform: scale(.97) }
+.scene-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+.scene-btn.active { border-color: #6cc3e3; box-shadow: 0 0 0 2px rgba(108,195,227,.25), 0 10px 22px rgba(0,0,0,.4) }
+.scene-btn-icon { font-size: 50px; color: var(--scene-color) }
+.scene-btn-name { font-size: 40px; font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.scene-btn-badge {
+  position: absolute; top: 22px; right: 22px; padding: 4px 14px; border-radius: 8px;
+  background: #6cc3e3; color: #102331; font-size: 26px; font-weight: 700;
+}
+.scenes-page .empty-state { position: static; margin: 40px auto }
+
+@media (max-width: 1200px) {
+  .scenes-page { padding: 36px 40px 48px }
+  .scene-groups { gap: 48px }
+  .scene-group { grid-template-columns: 300px minmax(0, 1fr) }
+  .scene-group-title h3 { font-size: 38px }
+  .scene-group-title span { font-size: 25px }
+  .scene-cards { gap: 28px }
+  .scene-btn { width: 280px; height: 164px; padding: 24px 24px 36px }
+  .scene-btn-icon { font-size: 42px }
+  .scene-btn-name { font-size: 32px }
+  .scene-btn-badge { font-size: 21px; top: 16px; right: 16px }
+}
+
+@media (max-width: 900px) {
+  .scenes-page { padding: 20px 14px 32px }
+  .scene-groups { gap: 30px }
+  .scene-group { grid-template-columns: 1fr; gap: 12px }
+  .scene-group-title { flex-direction: row; align-items: baseline; gap: 12px }
+  .scene-group-title h3 { font-size: 24px }
+  .scene-group-title span { font-size: 16px }
+  .scene-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .scene-btn { width: auto; height: 116px; padding: 14px 16px 24px; border-width: 3px; border-radius: 12px }
+  .scene-btn::after { height: 9px }
+  .scene-btn-icon { font-size: 30px }
+  .scene-btn-name { font-size: 21px }
+  .scene-btn-badge { font-size: 14px; top: 10px; right: 10px; padding: 2px 8px }
+}
 
 /* A pill with a green or red dot and a short status; pressing it shows the last update. */
 .connection-status { position: relative; flex-shrink: 0; z-index: 6 }

@@ -329,10 +329,57 @@ test('scenes are listed and activated, with an empty state when there are none',
   store.updateEntity('scene.kino', null)
   store.updateEntity('scene.morgen', null)
   await settle()
-  assert.equal(text($(page, '.scenes-grid .empty-state')), 'No scenes')
+  assert.equal(text($(page, '.scenes-page .empty-state')), 'No scenes')
 
   click(tab(page, 'list'))
   assert.ok($(page, '.lights-room-list'))
+})
+
+test('scenes are grouped by area with activities first, get a look from their name and show the last one as active', async (t) => {
+  store.setRooms([{ name: 'Spisebord', entityIds: {} }, { name: 'Spisestue', entityIds: {} }])
+  const scene = (id, name, state = 'unknown') => ({ entity_id: `scene.${id}`, state, attributes: { friendly_name: name } })
+  await connect(t, [
+    scene('kontor_lese', 'Lese'),
+    scene('spisestue_sterkt', 'Spisestue Sterkt', '2026-12-13T17:00:00Z'),
+    scene('spisestue_dempet', 'Spisestue Dempet', '2026-12-13T18:30:00Z'),
+    scene('film', 'Se på film'),
+    scene('bord_natt', 'Nattlys', '2026-12-13T08:00:00Z'),
+    scene('hills', 'Rolling hills'),
+  ], {
+    'config/area_registry/list': [{ area_id: 'stue', name: 'Spisestue' }, { area_id: 'bord', name: 'Spisebord' }, { area_id: 'kontor', name: 'Kontor' }],
+    'config/entity_registry/list': [
+      { entity_id: 'scene.kontor_lese', area_id: 'kontor' },
+      { entity_id: 'scene.hills', area_id: 'kontor' },
+      { entity_id: 'scene.spisestue_sterkt', area_id: 'stue' },
+      { entity_id: 'scene.spisestue_dempet', area_id: 'stue' },
+      { entity_id: 'scene.bord_natt', area_id: 'bord' },
+    ],
+  })
+  const page = openPage(t)
+  click(tab(page, 'scenes'))
+  const groups = $$(page, '.scene-group').map((group) => [
+    text($(group, 'h3')), text($(group, '.scene-group-title span')), $$(group, '.scene-btn-name').map(text),
+  ])
+  assert.deepEqual(groups, [
+    [tr('scenes.activities'), tr('scenes.one'), ['Se på film']],
+    ['Spisebord', tr('scenes.one'), ['Nattlys']],
+    ['Spisestue', tr('scenes.count', { count: 2 }), ['Sterkt', 'Dempet']],
+    ['Kontor', tr('scenes.count', { count: 2 }), ['Lese', 'Rolling hills']],
+  ], 'activities first, then the room order from Settings, then other areas; the area name is left out of scene names')
+
+  const icon = (name) => text($(page, `.scene-btn[data-entity="scene.${name}"] .scene-btn-icon`))
+  assert.deepEqual(['film', 'spisestue_sterkt', 'spisestue_dempet', 'bord_natt', 'kontor_lese', 'hills'].map(icon),
+    ['movie', 'light_mode', 'brightness_medium', 'bedtime', 'menu_book', 'landscape'])
+
+  const active = $$(page, '.scene-btn.active')
+  assert.equal(active.length, 1, 'only the scene turned on last is active')
+  assert.equal(active[0].dataset.entity, 'scene.spisestue_dempet')
+  assert.equal(active[0].getAttribute('aria-current'), 'true')
+  assert.equal(text($(active[0], '.scene-btn-badge')), tr('scenes.active'))
+
+  store.updateEntity('scene.hills', scene('hills', 'Rolling hills', '2026-12-13T19:00:00Z'))
+  await settle()
+  assert.equal($(page, '.scene-btn.active').dataset.entity, 'scene.hills', 'turning on another scene moves the mark')
 })
 
 test('the blueprint view shows positioned lights, toggles them and refreshes in place', async (t) => {

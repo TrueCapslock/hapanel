@@ -3,6 +3,7 @@ import { escapeHtml } from '../html.js'
 import { store, onChange } from '../store.js'
 import { t } from '../i18n.js'
 import { ApartmentBlueprint } from './apartment-blueprint.js'
+import { scenesMarkup } from './scenes.js'
 
 let _selectedRoom = null
 let _selectedIndex = 0
@@ -292,15 +293,7 @@ export function LightsPage() {
             <button class="lights-tab active" type="button" data-lights-view="scenes">${t('light.scenes')}</button>
             <button class="lights-tab" type="button" data-lights-view="schedule">${t('light.schedule')}</button>
           </div>
-          <div class="scenes-grid">
-            ${scenes.length === 0 ? `<div class="empty-state">${t('light.no_scenes')}</div>` : ''}
-            ${scenes.map((s) => `
-              <button class="scene-btn" type="button" data-entity="${escapeHtml(s.entity_id)}">
-                <span class="material-symbols-rounded" style="font-variation-settings:'FILL' 0, 'wght' 300, 'GRAD' 0">palette</span>
-                <span class="scene-btn-name">${escapeHtml(s.attributes?.friendly_name || s.entity_id.split('.')[1])}</span>
-              </button>
-            `).join('')}
-          </div>
+          <div class="scenes-page">${scenesMarkup(scenes)}</div>
         </div>
       `
       el.querySelectorAll('.scene-btn').forEach((btn) => {

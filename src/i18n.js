@@ -14,6 +14,9 @@ export const locales = {
       no_lights: 'No lights found in Home Assistant.',
       other_lights: 'Other lights',
     },
+    scenes: {
+      activities: 'Activities', one: '1 scene', count: '{count} scenes', active: 'Active',
+    },
     hvac: {
       fan: 'Fan', mode: 'Mode', auto: 'Auto', lower: 'Lower temperature', raise: 'Raise temperature',
       temp_ctrl: 'Temperature<br>Control', hvac_views: 'HVAC views',
@@ -167,11 +170,14 @@ export const locales = {
     },
     light: {
       on: 'P\u00e5', off: 'Av', toggle: 'Sl\u00e5 av/p\u00e5', brightness: 'Lysstyrke', brightness_ctrl: 'Lysstyrke',
-      blueprint: 'Plan', list: 'Liste', scenes: 'Scener', schedule: 'Planlegge',
+      blueprint: 'Plantegning', list: 'Liste', scenes: 'Scener', schedule: 'Ukeplan',
       lighting_views: 'Belysningsvisninger', delete_schedule: 'Slett plan', next: 'Neste',
       schedule_title: '{name} Plan', no_scenes: 'Ingen scener', previous: 'Forrige',
       no_lights: 'Fant ingen lys i Home Assistant.',
       other_lights: 'Andre lys',
+    },
+    scenes: {
+      activities: 'Aktiviteter', one: '1 scene', count: '{count} scener', active: 'Aktiv',
     },
     hvac: {
       fan: 'Vifte', mode: 'Modus', auto: 'Auto', lower: 'Senk temperatur', raise: '\u00d8k temperatur',
@@ -243,7 +249,7 @@ export const locales = {
       no_rooms: 'Ingen rom enn\u00e5. Lys og termostater grupperes etter omr\u00e5dene i Home Assistant.',
       no_devices: 'Ingen enheter enn\u00e5', one_device: '1 enhet', devices: '{count} enheter', delete_room: 'Slett rommet {name}',
       move_up: 'Flytt {name} opp', move_down: 'Flytt {name} ned',
-      rooms_hint: 'Plasser enheter i plantegningen: \u00e5pne Belysning eller Varme, velg Plan og trykk p\u00e5 blyanten.',
+      rooms_hint: 'Plasser enheter i plantegningen: \u00e5pne Belysning eller Varme, velg Plantegning og trykk p\u00e5 blyanten.',
       server: 'Server', status: 'Status', online: 'Tilkoblet', offline: 'Ikke tilkoblet',
       last_update: 'Siste oppdatering fra en enhet: {time}', never: 'Ingen oppdateringer fra enheter enn\u00e5',
       disconnect: 'Logg ut og koble fra',
