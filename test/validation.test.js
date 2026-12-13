@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { getSavedUrl, normalizeServerUrl, saveUrl } from '../src/api/auth.js'
+import { escapeHtml } from '../src/html.js'
+import { defaultWallPanel, validateSettings } from '../src/settings-data.js'
+import { memoryStorage } from './support/browser-env.js'
+
+function useStorage(t, initial) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
+  globalThis.localStorage = memoryStorage(initial)
+  return globalThis.localStorage
+}
+
+test('server addresses are trimmed and must be plain http(s)', () => {
+  assert.equal(normalizeServerUrl('  https://ha.example:8123/  '), 'https://ha.example:8123')
+  assert.equal(normalizeServerUrl('http://ha.example/subpath///'), 'http://ha.example/subpath')
+  for (const value of ['ws://ha.example', 'https://a:b@ha.example', 'https://ha.example?x=1', 'https://ha.example#top']) {
+    assert.throws(() => normalizeServerUrl(value), /valid Home Assistant server URL/, value)
+  }
+  assert.throws(() => normalizeServerUrl('ha.example'))
+})
+
+test('saving an address keeps only origin and path of http(s) URLs', (t) => {
+  const storage = useStorage(t)
+  saveUrl('https://ha.example:8123/panel/?token=secret#x')
+  assert.equal(storage.getItem('hapanel:connectionUrl'), 'https://ha.example:8123/panel/')
+  saveUrl('https://user:pw@other.example')
+  saveUrl('javascript:alert(1)')
+  saveUrl('not a url')
+  assert.equal(storage.getItem('hapanel:connectionUrl'), 'https://ha.example:8123/panel/')
+})
+
+test('legacy saved connections migrate the address and drop stored tokens', (t) => {
+  const storage = useStorage(t, {
+    'hapanel:connection': '{broken json',
+    hapanel_connection: JSON.stringify({ serverUrl: 'http://legacy.local:8123/', token: 'old-token' }),
+    ha_token: 'old-token',
+    token: 'old-token',
+  })
+  assert.equal(getSavedUrl(), 'http://legacy.local:8123/')
+  assert.deepEqual(storage.keys(), ['hapanel:connectionUrl'])
+
+  useStorage(t, { ha_url: 'https://plain.example' })
+  assert.equal(getSavedUrl(), 'https://plain.example/')
+
+  useStorage(t, {})
+  assert.equal(getSavedUrl(), '')
+})
+
+test('unavailable browser storage does not break saving or loading the address', (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError') } })
+  assert.equal(getSavedUrl(), '')
+  assert.doesNotThrow(() => saveUrl('https://ha.example'))
+})
+
+test('HTML escaping covers all special characters and empty values', () => {
+  assert.equal(escapeHtml(`<a href="x" title='y'>&</a>`), '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;')
+  assert.equal(escapeHtml(null), '')
+  assert.equal(escapeHtml(undefined), '')
+  assert.equal(escapeHtml(42), '42')
+})
+
+test('settings validation rejects malformed values field by field', () => {
+  assert.deepEqual(validateSettings({}), {})
+  for (const data of [null, [], 'settings']) assert.throws(() => validateSettings(data), /Invalid settings/)
+  assert.throws(() => validateSettings({ language: 'svensk' }), /Invalid language/)
+  assert.throws(() => validateSettings({ units: 'nautical' }), /Invalid units/)
+
+  assert.deepEqual(validateSettings({ wallPanel: {} }).wallPanel, defaultWallPanel)
+  for (const wallPanel of [
+    null, [], { nightDimming: 'yes' }, { nightStart: '7:00' }, { nightEnd: '24:00' }, { nightStart: 2200 },
+    { homeAfter: 1.5 }, { homeAfter: -1 }, { homeAfter: 181 },
+  ]) {
+    assert.throws(() => validateSettings({ wallPanel }), /Invalid wall panel settings/, JSON.stringify(wallPanel))
+  }
+  assert.deepEqual(validateSettings({ wallPanel: { homeAfter: 180, extra: true } }).wallPanel,
+    { ...defaultWallPanel, homeAfter: 180 })
+
+  assert.throws(() => validateSettings({ weatherLocations: {} }), /Invalid weather locations/)
+  for (const place of [null, { name: 1, lat: 0, lon: 0 }, { name: 'X', lat: 91, lon: 0 }, { name: 'X', lat: 0, lon: -181 }, { name: 'X', lat: '1', lon: 0 }]) {
+    assert.throws(() => validateSettings({ weatherLocations: [place] }), /Invalid weather location/, JSON.stringify(place))
+  }
+  assert.deepEqual(validateSettings({ weatherLocations: [{ name: 'Oslo', lat: 59.9, lon: 10.7, isHome: 'yes', extra: 1 }] }).weatherLocations,
+    [{ name: 'Oslo', lat: 59.9, lon: 10.7, isHome: false }])
+
+  assert.throws(() => validateSettings({ rooms: {} }), /Invalid rooms/)
+  assert.throws(() => validateSettings({ rooms: [{ entityIds: {} }] }), /Invalid room/)
+  assert.throws(() => validateSettings({ rooms: [{ name: 'Stue', entityIds: 'light.stue' }] }), /Invalid room entities/)
+  for (const entityIds of [{ 'Light.Stue': {} }, { stue: {} }, { 'light.stue': 'x' }, ['light.stue', 7]]) {
+    assert.throws(() => validateSettings({ rooms: [{ name: 'Stue', entityIds }] }), /Invalid room entity/, JSON.stringify(entityIds))
+  }
+  assert.throws(() => validateSettings({ rooms: [{ name: 'Stue', entityIds: { 'light.stue': { x: 101 } } }] }), /Invalid plan coordinates/)
+  assert.deepEqual(validateSettings({ rooms: [{ name: 'Stue' }, { name: 'Bad', entityIds: { 'light.bad': { y: 0 } } }] }).rooms,
+    [{ name: 'Stue', entityIds: {} }, { name: 'Bad', entityIds: { 'light.bad': { y: 0 } } }])
+})

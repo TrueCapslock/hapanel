@@ -1,10 +1,8 @@
-import { store, onChange } from './store.js'
-
 export function isNightTime(time, start, end) {
   return start > end ? time >= start || time < end : time >= start && time < end
 }
 
-export function watchWallPanel(root, canAutoReturn) {
+export function watchWallPanel(root, canAutoReturn, { store, onChange, document = globalThis.document }) {
   let lastActivity = Date.now()
   let lastPreferences = store.wallPanel
   let lastView = store.currentView
@@ -63,6 +61,6 @@ export function watchWallPanel(root, canAutoReturn) {
     clearInterval(timer)
     unsubscribe()
     document.removeEventListener('visibilitychange', update)
-    for (const type of inputEvents) root.removeEventListener(type, activity, true)
+    for (const type of inputEvents) root.removeEventListener(type, activity, { capture: true })
   }
 }

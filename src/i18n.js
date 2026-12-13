@@ -1,4 +1,4 @@
-const locales = {
+export const locales = {
   english: {
     home: { kicker: 'Home Assistant', title: 'Control Center', settings: 'Settings', menu: 'Main menu' },
     menu: {

@@ -247,7 +247,7 @@ export function App() {
     }
   })
   const stopWallPanel = watchWallPanel(el, () =>
-    !el.querySelector('.location-picker') && (activePage?._canAutoReturn?.() ?? true))
+    !el.querySelector('.location-picker') && (activePage?._canAutoReturn?.() ?? true), { store, onChange })
 
   el._cleanup = () => {
     stopWallPanel()
